@@ -1,4 +1,4 @@
-# <img src="https://api.iconify.design/lucide:timer.svg?color=%2338bdf8" width="28" height="28" align="center" /> Game-Time Tracker
+# <img src="https://api.iconify.design/lucide/timer.svg?color=%2338bdf8" width="28" height="28" align="center" /> Game-Time Tracker
 
 <p align="left">
   <img src="https://img.shields.io/badge/version-1.8.0-38bdf8.svg?style=flat-square" alt="Version 1.8.0" />
@@ -15,54 +15,54 @@ Beyond stopwatch tracking, it integrates directly with **HowLongToBeat** to benc
 
 ---
 
-## <img src="https://api.iconify.design/lucide:sparkles.svg?color=%23818cf8" width="20" height="20" align="center" /> Key Features
+## <img src="https://api.iconify.design/lucide/sparkles.svg?color=%23818cf8" width="20" height="20" align="center" /> Key Features
 
-### <img src="https://api.iconify.design/lucide:crosshair.svg?color=%2338bdf8" width="18" height="18" align="center" /> Precision Session Tracking
-- <img src="https://api.iconify.design/lucide:play-circle.svg?color=%2338bdf8" width="16" height="16" align="center" /> **Automated Process Detection:** Scans running Windows executables every 3 seconds. Automatically starts the timer upon launch and saves the session on exit.
-- <img src="https://api.iconify.design/lucide:coffee.svg?color=%23fbbf24" width="16" height="16" align="center" /> **Smart AFK Detection:** Leverages low-level Windows API hooks (`user32.dll` via PowerShell) to monitor global mouse and keyboard inactivity. Automatically pauses the session when you step away.
-- <img src="https://api.iconify.design/lucide:minimize-2.svg?color=%23a78bfa" width="16" height="16" align="center" /> **Alt-Tab Tolerance:** Watches the active foreground window. If you switch to another application past your configurable tolerance threshold, tracking pauses until focus returns.
-- <img src="https://api.iconify.design/lucide:shield-alert.svg?color=%2334d399" width="16" height="16" align="center" /> **Sleep & Crash Protection:** Intelligent state recovery prevents offline sleep/hibernation hours from polluting records and safely recovers unfinished sessions after sudden system restarts.
-- <img src="https://api.iconify.design/lucide:git-merge.svg?color=%23818cf8" width="16" height="16" align="center" /> **Launcher Hierarchy Support:** Recognizes child process hierarchies when games are launched via Steam, Epic Games Launcher, EA App, Riot Client, Ubisoft Connect, or Battle.net.
+### <img src="https://api.iconify.design/lucide/crosshair.svg?color=%2338bdf8" width="18" height="18" align="center" /> Precision Session Tracking
+- <img src="https://api.iconify.design/lucide/play-circle.svg?color=%2338bdf8" width="16" height="16" align="center" /> **Automated Process Detection:** Scans running Windows executables every 3 seconds. Automatically starts the timer upon launch and saves the session on exit.
+- <img src="https://api.iconify.design/lucide/coffee.svg?color=%23fbbf24" width="16" height="16" align="center" /> **Smart AFK Detection:** Leverages low-level Windows API hooks (`user32.dll` via PowerShell) to monitor global mouse and keyboard inactivity. Automatically pauses the session when you step away.
+- <img src="https://api.iconify.design/lucide/minimize-2.svg?color=%23a78bfa" width="16" height="16" align="center" /> **Alt-Tab Tolerance:** Watches the active foreground window. If you switch to another application past your configurable tolerance threshold, tracking pauses until focus returns.
+- <img src="https://api.iconify.design/lucide/shield-alert.svg?color=%2334d399" width="16" height="16" align="center" /> **Sleep & Crash Protection:** Intelligent state recovery prevents offline sleep/hibernation hours from polluting records and safely recovers unfinished sessions after sudden system restarts.
+- <img src="https://api.iconify.design/lucide/git-merge.svg?color=%23818cf8" width="16" height="16" align="center" /> **Launcher Hierarchy Support:** Recognizes child process hierarchies when games are launched via Steam, Epic Games Launcher, EA App, Riot Client, Ubisoft Connect, or Battle.net.
 
 ---
 
-### <img src="https://api.iconify.design/lucide:database.svg?color=%23f59e0b" width="18" height="18" align="center" /> HowLongToBeat (HLTB) & Review Aggregation
-- <img src="https://api.iconify.design/lucide:clock.svg?color=%23f59e0b" width="16" height="16" align="center" /> **Completion Time Targets:** Search and match games with the HowLongToBeat database to display target completion hours for:
+### <img src="https://api.iconify.design/lucide/database.svg?color=%23f59e0b" width="18" height="18" align="center" /> HowLongToBeat (HLTB) & Review Aggregation
+- <img src="https://api.iconify.design/lucide/clock.svg?color=%23f59e0b" width="16" height="16" align="center" /> **Completion Time Targets:** Search and match games with the HowLongToBeat database to display target completion hours for:
   - **Main Story**
   - **Main + Extras**
   - **100% Completionist**
-- <img src="https://api.iconify.design/lucide:image.svg?color=%2338bdf8" width="16" height="16" align="center" /> **Automatic Artwork Sync:** Downloads official high-resolution game banners and box covers directly into your library.
-- <img src="https://api.iconify.design/lucide:star.svg?color=%23fbbf24" width="16" height="16" align="center" /> **Multi-Source Review Aggregator:** Live critic and community scoring:
+- <img src="https://api.iconify.design/lucide/image.svg?color=%2338bdf8" width="16" height="16" align="center" /> **Automatic Artwork Sync:** Downloads official high-resolution game banners and box covers directly into your library.
+- <img src="https://api.iconify.design/lucide/star.svg?color=%23fbbf24" width="16" height="16" align="center" /> **Multi-Source Review Aggregator:** Live critic and community scoring:
   - **Metacritic:** Official Metascore & User Score.
   - **IGN:** Review score with direct clickable review links.
   - **OpenCritic:** Top Critic Average & Critics Recommend percentage.
 
 ---
 
-### <img src="https://api.iconify.design/lucide:layers.svg?color=%23a78bfa" width="18" height="18" align="center" /> DLCs, Expansions & Sub-Targets
-- <img src="https://api.iconify.design/lucide:package-plus.svg?color=%23a78bfa" width="16" height="16" align="center" /> **Independent DLC Tracking:** Add expansions manually or import them directly from HowLongToBeat.
-- <img src="https://api.iconify.design/lucide:target.svg?color=%2334d399" width="16" height="16" align="center" /> **Target Isolation:** Attribute playtime sessions specifically to the base game or a designated DLC to measure expansion completion progress.
-- <img src="https://api.iconify.design/lucide:check-square.svg?color=%2338bdf8" width="16" height="16" align="center" /> **Batch Management:** Multi-select DLCs or sessions for bulk deletion and cleanup.
+### <img src="https://api.iconify.design/lucide/layers.svg?color=%23a78bfa" width="18" height="18" align="center" /> DLCs, Expansions & Sub-Targets
+- <img src="https://api.iconify.design/lucide/package-plus.svg?color=%23a78bfa" width="16" height="16" align="center" /> **Independent DLC Tracking:** Add expansions manually or import them directly from HowLongToBeat.
+- <img src="https://api.iconify.design/lucide/target.svg?color=%2334d399" width="16" height="16" align="center" /> **Target Isolation:** Attribute playtime sessions specifically to the base game or a designated DLC to measure expansion completion progress.
+- <img src="https://api.iconify.design/lucide/check-square.svg?color=%2338bdf8" width="16" height="16" align="center" /> **Batch Management:** Multi-select DLCs or sessions for bulk deletion and cleanup.
 
 ---
 
-### <img src="https://api.iconify.design/lucide:calendar.svg?color=%2334d399" width="18" height="18" align="center" /> Manual Session Management
-- <img src="https://api.iconify.design/lucide:plus-circle.svg?color=%2334d399" width="16" height="16" align="center" /> **Retroactive Logging:** Add past or offline gaming sessions using custom calendar and time picker controls.
-- <img src="https://api.iconify.design/lucide:edit-3.svg?color=%23818cf8" width="16" height="16" align="center" /> **Granular Session History:** View full timestamps, durations, target tags, and daily/weekly play trends.
+### <img src="https://api.iconify.design/lucide/calendar.svg?color=%2334d399" width="18" height="18" align="center" /> Manual Session Management
+- <img src="https://api.iconify.design/lucide/plus-circle.svg?color=%2334d399" width="16" height="16" align="center" /> **Retroactive Logging:** Add past or offline gaming sessions using custom calendar and time picker controls.
+- <img src="https://api.iconify.design/lucide/edit-3.svg?color=%23818cf8" width="16" height="16" align="center" /> **Granular Session History:** View full timestamps, durations, target tags, and daily/weekly play trends.
 
 ---
 
-### <img src="https://api.iconify.design/lucide:monitor.svg?color=%2338bdf8" width="18" height="18" align="center" /> Desktop Experience & System Integration
-- <img src="https://api.iconify.design/lucide:sparkles.svg?color=%23818cf8" width="16" height="16" align="center" /> **Liquid Glass Aesthetic:** Dark-mode frosted glass interface (`backdrop-filter: blur(28px)`), fluid hover micro-animations, and vector outline SVG typography.
-- <img src="https://api.iconify.design/lucide:layout-grid.svg?color=%2338bdf8" width="16" height="16" align="center" /> **System Tray Daemon:** Minimize to tray on close, live tray tooltips displaying current game and playtime, and quick tray actions.
-- <img src="https://api.iconify.design/lucide:power.svg?color=%2334d399" width="16" height="16" align="center" /> **Windows Startup:** Option to launch minimized to tray on system boot.
-- <img src="https://api.iconify.design/lucide:shield-check.svg?color=%2334d399" width="16" height="16" align="center" /> **Anti-Cheat Safe Shell Launching:** Spawns games directly via Windows Shell (`explorer.exe`) to detach them from the Node.js process tree, ensuring full compatibility with Easy Anti-Cheat, BattlEye, and Vanguard.
-- <img src="https://api.iconify.design/lucide:refresh-cw.svg?color=%2338bdf8" width="16" height="16" align="center" /> **Built-in Auto Updater:** Integrated with `electron-updater` to check GitHub Releases and notify you when an update is ready.
-- <img src="https://api.iconify.design/lucide:languages.svg?color=%23f43f5e" width="16" height="16" align="center" /> **Bilingual Interface:** Instant language toggle between English and Türkçe in settings.
+### <img src="https://api.iconify.design/lucide/monitor.svg?color=%2338bdf8" width="18" height="18" align="center" /> Desktop Experience & System Integration
+- <img src="https://api.iconify.design/lucide/sparkles.svg?color=%23818cf8" width="16" height="16" align="center" /> **Liquid Glass Aesthetic:** Dark-mode frosted glass interface (`backdrop-filter: blur(28px)`), fluid hover micro-animations, and vector outline SVG typography.
+- <img src="https://api.iconify.design/lucide/layout-grid.svg?color=%2338bdf8" width="16" height="16" align="center" /> **System Tray Daemon:** Minimize to tray on close, live tray tooltips displaying current game and playtime, and quick tray actions.
+- <img src="https://api.iconify.design/lucide/power.svg?color=%2334d399" width="16" height="16" align="center" /> **Windows Startup:** Option to launch minimized to tray on system boot.
+- <img src="https://api.iconify.design/lucide/shield-check.svg?color=%2334d399" width="16" height="16" align="center" /> **Anti-Cheat Safe Shell Launching:** Spawns games directly via Windows Shell (`explorer.exe`) to detach them from the Node.js process tree, ensuring full compatibility with Easy Anti-Cheat, BattlEye, and Vanguard.
+- <img src="https://api.iconify.design/lucide/refresh-cw.svg?color=%2338bdf8" width="16" height="16" align="center" /> **Built-in Auto Updater:** Integrated with `electron-updater` to check GitHub Releases and notify you when an update is ready.
+- <img src="https://api.iconify.design/lucide/languages.svg?color=%23f43f5e" width="16" height="16" align="center" /> **Bilingual Interface:** Instant language toggle between English and Türkçe in settings.
 
 ---
 
-## <img src="https://api.iconify.design/lucide:cpu.svg?color=%23a78bfa" width="20" height="20" align="center" /> Under the Hood
+## <img src="https://api.iconify.design/lucide/cpu.svg?color=%23a78bfa" width="20" height="20" align="center" /> Under the Hood
 
 The tracking engine coordinates several decoupled services across the Electron Main and Renderer processes:
 
@@ -97,7 +97,7 @@ graph TD
 
 ---
 
-## <img src="https://api.iconify.design/lucide:play.svg?color=%2334d399" width="20" height="20" align="center" /> Getting Started
+## <img src="https://api.iconify.design/lucide/play.svg?color=%2334d399" width="20" height="20" align="center" /> Getting Started
 
 ### Prerequisites
 - **Operating System:** Windows 10 or 11 (64-bit)
@@ -135,7 +135,7 @@ The compiled installer will be generated in the `dist/` directory.
 
 ---
 
-## <img src="https://api.iconify.design/lucide:sliders.svg?color=%2338bdf8" width="20" height="20" align="center" /> Global Configuration
+## <img src="https://api.iconify.design/lucide/sliders.svg?color=%2338bdf8" width="20" height="20" align="center" /> Global Configuration
 
 Access the **Settings Modal** from the top right titlebar gear icon:
 
@@ -151,7 +151,7 @@ Access the **Settings Modal** from the top right titlebar gear icon:
 
 ---
 
-## <img src="https://api.iconify.design/lucide:folder-tree.svg?color=%23818cf8" width="20" height="20" align="center" /> Project Structure
+## <img src="https://api.iconify.design/lucide/folder-tree.svg?color=%23818cf8" width="20" height="20" align="center" /> Project Structure
 
 ```text
 Game-Time-Tracker/
@@ -176,6 +176,6 @@ Game-Time-Tracker/
 
 ---
 
-## <img src="https://api.iconify.design/lucide:file-text.svg?color=%2394a3b8" width="20" height="20" align="center" /> License
+## <img src="https://api.iconify.design/lucide/file-text.svg?color=%2394a3b8" width="20" height="20" align="center" /> License
 
 This project is licensed under the ISC License. See the [package.json](package.json) file for details.
