@@ -823,17 +823,28 @@ function renderGameHeader() {
   }
 }
 
+const SESSION_BADGE_SVGS = {
+  waiting: '<svg class="session-badge-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>',
+  paused: '<svg class="session-badge-icon" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1.2"></rect><rect x="13.5" y="4" width="4.5" height="16" rx="1.2"></rect></svg>',
+  running: '<svg class="session-badge-icon" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"></polygon></svg>'
+};
+
+function setSessionBadge(state, i18nKey, text) {
+  const sessionBadge = $('sessionBadge');
+  if (!sessionBadge) return;
+  sessionBadge.innerHTML = `${SESSION_BADGE_SVGS[state] || SESSION_BADGE_SVGS.waiting}<span data-i18n="${i18nKey}"></span>`;
+  const textEl = sessionBadge.querySelector('span');
+  if (textEl) textEl.textContent = text;
+  sessionBadge.className = 'session-badge' + (state === 'running' ? ' is-running' : state === 'paused' ? ' is-paused' : '');
+}
+
 function renderTimer() {
   const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
-  const sessionBadge = $('sessionBadge');
   if(selectedId!==activeGameId||!activeState) {
     $('th').textContent=$('tm').textContent=$('ts').textContent='00';
     $('timerDisplay').className='timer-display';
     document.querySelectorAll('.blink').forEach(c=>c.classList.remove('on'));
-    if (sessionBadge) {
-      sessionBadge.textContent=dict.badge_waiting;
-      sessionBadge.className='session-badge';
-    }
+    setSessionBadge('waiting', 'badge_waiting', dict.badge_waiting);
     renderDlcSection();
     return;
   }
@@ -842,11 +853,8 @@ function renderTimer() {
   const st = activeState.isPaused||activeState.isAutoPaused;
   $('timerDisplay').className='timer-display '+(st?'paused':'running');
   document.querySelectorAll('.blink').forEach(c=>c.classList.toggle('on',!st));
-  if (sessionBadge) {
-    sessionBadge.textContent = st ? dict.badge_paused : dict.badge_running;
-    sessionBadge.className = 'session-badge ' + (st ? 'is-paused' : 'is-running');
-  }
-  if(isElectron) window.electronAPI.updateTray(`${st ? '⏸' : '▶'} ${gameById(activeGameId)?.name} — ${fmtShort(activeState.runningMs)}`);
+  setSessionBadge(st ? 'paused' : 'running', st ? 'badge_paused' : 'badge_running', st ? dict.badge_paused : dict.badge_running);
+  if (typeof syncTrayStatus === 'function') syncTrayStatus();
   renderDlcSection();
 }
 

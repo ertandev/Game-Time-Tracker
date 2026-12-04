@@ -32,10 +32,14 @@ let currentLang   = 'tr';
 let isManualCheck = false;
 let closeToTray   = true;
 let autoLaunchOnGameEnabled = false;
+let baseTrayIcon  = null;
+let trayState     = { status: 'idle', gameName: '', timeText: '' };
+let cachedMenuIcons = {};
+let lastTrayMenuKey = '';
 
 const MAIN_TRANSLATIONS = {
-  tr: { open: 'Aç', exit: 'Çıkış', defaultToolTip: 'GameTime Tracker' },
-  en: { open: 'Open', exit: 'Exit', defaultToolTip: 'GameTime Tracker' }
+  tr: { open: 'Aç', exit: 'Çıkış', defaultToolTip: 'GameTime Tracker', running: 'Çalışıyor', paused: 'Duraklatıldı' },
+  en: { open: 'Open', exit: 'Exit', defaultToolTip: 'GameTime Tracker', running: 'Running', paused: 'Paused' }
 };
 
 // ─── Window ───────────────────────────────────────────────────────────────────
@@ -298,10 +302,70 @@ ipcMain.on('win-close',    () => {
     mainWindow?.close();
   }
 });
-ipcMain.on('tray-update',  (_, label) => tray?.setToolTip(label || (MAIN_TRANSLATIONS[currentLang] || MAIN_TRANSLATIONS.tr).defaultToolTip));
+ipcMain.on('tray-update', (_, payload) => {
+  if (!tray) return;
+  const dict = MAIN_TRANSLATIONS[currentLang] || MAIN_TRANSLATIONS.tr;
+  if (typeof payload === 'string') {
+    tray.setToolTip(payload || dict.defaultToolTip);
+    return;
+  }
+  if (!payload || typeof payload !== 'object') {
+    tray.setToolTip(dict.defaultToolTip);
+    return;
+  }
+
+  const status = payload.status || 'idle';
+  const gameName = payload.gameName || '';
+  const timeText = payload.timeText || '';
+  trayState = { status, gameName, timeText };
+
+  if (status === 'running' && gameName) {
+    tray.setToolTip(`${gameName} — ${timeText} (${dict.running})`);
+  } else if (status === 'paused' && gameName) {
+    tray.setToolTip(`${gameName} — ${timeText} (${dict.paused})`);
+  } else {
+    tray.setToolTip(dict.defaultToolTip);
+  }
+
+  if (payload.iconDataUrl) {
+    const img = nativeImage.createFromDataURL(payload.iconDataUrl);
+    if (!img.isEmpty()) {
+      tray.setImage(img.resize({ width: 16, height: 16 }));
+    }
+  } else if (status === 'idle' && baseTrayIcon) {
+    tray.setImage(baseTrayIcon);
+  }
+
+  let iconsUpdated = false;
+  if (payload.menuIcons && typeof payload.menuIcons === 'object') {
+    for (const [k, dataUrl] of Object.entries(payload.menuIcons)) {
+      if (!dataUrl || cachedMenuIcons[k]) continue;
+      const img = nativeImage.createFromDataURL(dataUrl);
+      if (!img.isEmpty()) {
+        cachedMenuIcons[k] = img.resize({ width: 16, height: 16 });
+        iconsUpdated = true;
+      }
+    }
+  }
+
+  const menuKey = `${currentLang}|${status}|${gameName}|${Object.keys(cachedMenuIcons).length}`;
+  if (iconsUpdated || menuKey !== lastTrayMenuKey) {
+    updateTrayMenu();
+  }
+});
 ipcMain.on('set-language', (_, lang) => {
   currentLang = lang;
-  if (tray) updateTrayMenu();
+  if (tray) {
+    const dict = MAIN_TRANSLATIONS[currentLang] || MAIN_TRANSLATIONS.tr;
+    if (trayState.status === 'running' && trayState.gameName) {
+      tray.setToolTip(`${trayState.gameName} — ${trayState.timeText} (${dict.running})`);
+    } else if (trayState.status === 'paused' && trayState.gameName) {
+      tray.setToolTip(`${trayState.gameName} — ${trayState.timeText} (${dict.paused})`);
+    } else {
+      tray.setToolTip(dict.defaultToolTip);
+    }
+    updateTrayMenu();
+  }
 });
 ipcMain.on('open-external', (_, url) => {
   try {
@@ -1247,8 +1311,8 @@ function createTray() {
       ? path.join(__dirname, 'icon.ico')
       : path.join(__dirname, 'icon.png');
     const img = nativeImage.createFromPath(iconPath);
-    const trayImg = img.resize({ width: 16, height: 16 });
-    tray = new Tray(trayImg);
+    baseTrayIcon = img.resize({ width: 16, height: 16 });
+    tray = new Tray(baseTrayIcon);
     updateTrayMenu();
     tray.on('click', () => { mainWindow?.show(); mainWindow?.focus(); });
   } catch (err) {
@@ -1259,12 +1323,30 @@ function createTray() {
 function updateTrayMenu() {
   if (!tray) return;
   const dict = MAIN_TRANSLATIONS[currentLang] || MAIN_TRANSLATIONS.tr;
-  tray.setToolTip(dict.defaultToolTip);
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: dict.open,  click: () => { mainWindow?.show(); mainWindow?.focus(); } },
-    { type: 'separator' },
-    { label: dict.exit,  click: () => app.quit() }
-  ]));
+  const template = [];
+  if ((trayState.status === 'running' || trayState.status === 'paused') && trayState.gameName) {
+    const statusLabel = trayState.status === 'running' ? dict.running : dict.paused;
+    const statusItem = {
+      label: `${trayState.gameName} — ${statusLabel}`,
+      enabled: false
+    };
+    if (cachedMenuIcons[trayState.status]) {
+      statusItem.icon = cachedMenuIcons[trayState.status];
+    }
+    template.push(statusItem, { type: 'separator' });
+  } else {
+    tray.setToolTip(dict.defaultToolTip);
+  }
+
+  const openItem = { label: dict.open, click: () => { mainWindow?.show(); mainWindow?.focus(); } };
+  if (cachedMenuIcons.open) openItem.icon = cachedMenuIcons.open;
+
+  const exitItem = { label: dict.exit, click: () => app.quit() };
+  if (cachedMenuIcons.exit) exitItem.icon = cachedMenuIcons.exit;
+
+  template.push(openItem, { type: 'separator' }, exitItem);
+  tray.setContextMenu(Menu.buildFromTemplate(template));
+  lastTrayMenuKey = `${currentLang}|${trayState.status}|${trayState.gameName}|${Object.keys(cachedMenuIcons).length}`;
 }
 
 // ─── Lifecycle ────────────────────────────────────────────────────────────────

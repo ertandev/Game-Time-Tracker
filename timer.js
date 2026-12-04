@@ -1,5 +1,132 @@
 'use strict';
 
+// ─── Tray Icon & Status Sync ──────────────────────────────────────────────────
+const trayIconCache = {};
+let baseTrayLogoImg = null;
+let trayMenuIconsCache = null;
+let lastSentTrayIconStatus = null;
+let sentMenuIconsToMain = false;
+
+if (typeof Image !== 'undefined') {
+  baseTrayLogoImg = new Image();
+  baseTrayLogoImg.onload = () => {
+    lastSentTrayIconStatus = null;
+    syncTrayStatus();
+  };
+  baseTrayLogoImg.src = 'icon.png';
+}
+
+function buildTrayStatusIconDataUrl(status) {
+  if (trayIconCache[status]) return trayIconCache[status];
+  if (!baseTrayLogoImg || !baseTrayLogoImg.complete || !baseTrayLogoImg.naturalWidth || typeof document === 'undefined') {
+    return null;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = 32;
+  canvas.height = 32;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(baseTrayLogoImg, 0, 0, 32, 32);
+
+  if (status === 'running' || status === 'paused') {
+    const cx = 23;
+    const cy = 23;
+    const r = 8.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 1.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#0d1117';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = status === 'running' ? '#00ffa3' : '#ffaa00';
+    ctx.fill();
+
+    ctx.fillStyle = '#0d1117';
+    if (status === 'running') {
+      ctx.beginPath();
+      ctx.moveTo(cx - 2.4, cy - 4.2);
+      ctx.lineTo(cx + 4.4, cy);
+      ctx.lineTo(cx - 2.4, cy + 4.2);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.fillRect(cx - 3.6, cy - 4, 2.5, 8);
+      ctx.fillRect(cx + 1.1, cy - 4, 2.5, 8);
+    }
+  }
+
+  const url = canvas.toDataURL('image/png');
+  trayIconCache[status] = url;
+  return url;
+}
+
+function renderSvgToMenuPng(svgStr) {
+  return new Promise(resolve => {
+    if (typeof Image === 'undefined' || typeof document === 'undefined') return resolve(null);
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 16;
+      canvas.height = 16;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, 16, 16);
+      resolve(canvas.toDataURL('image/png'));
+    };
+    img.onerror = () => resolve(null);
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+  });
+}
+
+async function ensureTrayMenuIcons() {
+  if (trayMenuIconsCache) return trayMenuIconsCache;
+  const svgs = {
+    running: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="#00ffa3"><polygon points="6,4 20,12 6,20"/></svg>',
+    paused: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="#ffaa00"><rect x="6" y="4" width="4.5" height="16" rx="1"/><rect x="13.5" y="4" width="4.5" height="16" rx="1"/></svg>',
+    open: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c9d1d9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 15l6-6"/><path d="M10 9h5v5"/></svg>',
+    exit: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ff5e6c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>'
+  };
+  const [running, paused, open, exit] = await Promise.all([
+    renderSvgToMenuPng(svgs.running),
+    renderSvgToMenuPng(svgs.paused),
+    renderSvgToMenuPng(svgs.open),
+    renderSvgToMenuPng(svgs.exit)
+  ]);
+  trayMenuIconsCache = { running, paused, open, exit };
+  sentMenuIconsToMain = false;
+  syncTrayStatus();
+  return trayMenuIconsCache;
+}
+
+if (isElectron && typeof window !== 'undefined') {
+  ensureTrayMenuIcons();
+}
+
+function syncTrayStatus() {
+  if (!isElectron || !window.electronAPI?.updateTray) return;
+  const g = activeGameId ? gameById(activeGameId) : null;
+  let status = 'idle';
+  if (activeState && activeGameId) {
+    status = (activeState.isPaused || activeState.isAutoPaused) ? 'paused' : 'running';
+  }
+  const payload = {
+    status,
+    gameName: g?.name || 'Game',
+    timeText: activeState ? fmtShort(activeState.runningMs) : ''
+  };
+  if (status !== lastSentTrayIconStatus) {
+    const iconDataUrl = buildTrayStatusIconDataUrl(status);
+    if (iconDataUrl) {
+      payload.iconDataUrl = iconDataUrl;
+      lastSentTrayIconStatus = status;
+    }
+  }
+  if (trayMenuIconsCache && !sentMenuIconsToMain) {
+    payload.menuIcons = trayMenuIconsCache;
+    sentMenuIconsToMain = true;
+  }
+  window.electronAPI.updateTray(payload);
+}
+
 // ─── Timer Engine ─────────────────────────────────────────────────────────────
 function startTicking() {
   if(timerInterval) return;
@@ -23,10 +150,7 @@ function startTicking() {
     if(selectedId===activeGameId) renderTimer();
     renderSidebar();
     if (isElectron && activeGameId && activeState) {
-      const isP = activeState.isPaused || activeState.isAutoPaused;
-      const g = gameById(activeGameId);
-      const icon = isP ? '⏸' : '▶';
-      window.electronAPI.updateTray(`${icon} ${g?.name || 'Game'} — ${fmtShort(activeState.runningMs)}`);
+      syncTrayStatus();
     }
     saveState();
   }, 500);
@@ -57,10 +181,7 @@ function doAutoPause() {
   if (!activeState || activeState.isPaused || activeState.isAutoPaused) return;
   activeState.isAutoPaused = true; activeState.lastTickTs = null;
   clearInact(); renderControls(); renderTimer(); renderStatusPill();
-  if (isElectron && activeGameId) {
-    const g = gameById(activeGameId);
-    window.electronAPI.updateTray(`⏸ ${g?.name || 'Game'} — ${fmtShort(activeState.runningMs)}`);
-  }
+  syncTrayStatus();
   saveState();
 }
 
@@ -200,9 +321,7 @@ function startSession(gameId) {
   startTicking();
   renderControls(); renderTimer(); renderStatusPill(); renderGameHeader();
   renderSidebar(); saveState();
-  if (isElectron) {
-    window.electronAPI.updateTray(`▶ ${g.name} — ${fmtShort(0)}`);
-  }
+  syncTrayStatus();
   if (g.exe) {
     checkAndFetchIcon(g);
   }
@@ -211,10 +330,7 @@ function pauseSession() {
   if(!activeState||activeState.isPaused) return;
   activeState.isPaused=true; activeState.lastTickTs=null;
   clearInact(); renderControls(); renderTimer(); renderStatusPill();
-  if (isElectron && activeGameId) {
-    const g = gameById(activeGameId);
-    window.electronAPI.updateTray(`⏸ ${g?.name || 'Game'} — ${fmtShort(activeState.runningMs)}`);
-  }
+  syncTrayStatus();
   saveState();
 }
 function resumeSession() {
@@ -223,10 +339,7 @@ function resumeSession() {
   activeState.lastActiveTs = new Date().toISOString();
   lastGameFocusedMs = Date.now();
   renderControls(); renderTimer(); renderStatusPill();
-  if (isElectron && activeGameId) {
-    const g = gameById(activeGameId);
-    window.electronAPI.updateTray(`▶ ${g?.name || 'Game'} — ${fmtShort(activeState.runningMs)}`);
-  }
+  syncTrayStatus();
   saveState();
 }
 async function stopSession() {
@@ -259,7 +372,7 @@ async function stopSession() {
   } else {
     toast(dict.toast_session_too_short || (settings.lang === 'tr' ? "⚠️ Oturum 1 dakikadan kısa olduğu için kaydedilmedi" : "⚠️ Session too short (< 1 min) — not saved"));
   }
-  if(isElectron) window.electronAPI.updateTray('GameTime Tracker');
+  syncTrayStatus();
   return !isTooShort;
 }
 

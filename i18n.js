@@ -75,8 +75,8 @@ const TRANSLATIONS = {
     status_autopaused: "Hareketsizlik",
     
     badge_waiting: "Oturum bekleniyor",
-    badge_paused: "⏸ Duraklatıldı",
-    badge_running: "▶ Çalışıyor",
+    badge_paused: "Duraklatıldı",
+    badge_running: "Çalışıyor",
     
     exe_not_assigned: "EXE atanmamış",
     exe_watching: "EXE izleniyor",
@@ -321,8 +321,8 @@ const TRANSLATIONS = {
     status_autopaused: "Inactivity",
     
     badge_waiting: "Waiting for session",
-    badge_paused: "⏸ Paused",
-    badge_running: "▶ Running",
+    badge_paused: "Paused",
+    badge_running: "Running",
     
     exe_not_assigned: "EXE not assigned",
     exe_watching: "EXE watching",

@@ -1515,10 +1515,57 @@ $('promptInput').addEventListener('keydown', e => {
 });
 
 // ─── Toast ────────────────────────────────────────────────────────────────────
+const TOAST_SVGS = {
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1.2"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.2"/></svg>',
+  success: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="8.5 12.5 11 15 15.5 9.5"/></svg>',
+  warning: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+  danger: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+  refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
+  gameStart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="10,8 16,12 10,16" fill="currentColor" stroke="none"/></svg>',
+  gameStop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" stroke="none"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
+};
+
+const TOAST_EMOJI_MAP = [
+  [/^⏸️?\s*/, 'pause'],
+  [/^▶️?\s*/, 'play'],
+  [/^🟢\s*/, 'gameStart'],
+  [/^🔴\s*/, 'gameStop'],
+  [/^✅\s*/, 'success'],
+  [/^⚠️?\s*/, 'warning'],
+  [/^🗑️?\s*/, 'danger'],
+  [/^🔄\s*/, 'refresh'],
+  [/^🎮\s*/, 'gameStart']
+];
+
 let toastTO=null;
-function toast(msg) {
-  const el=$('toast'); el.textContent=msg; el.classList.add('show');
-  clearTimeout(toastTO); toastTO=setTimeout(()=>el.classList.remove('show'),3000);
+function toast(msg, iconType) {
+  const el = $('toast');
+  if (!el) return;
+  let cleanMsg = String(msg || '');
+  let resolvedType = iconType || null;
+  for (const [pattern, mappedType] of TOAST_EMOJI_MAP) {
+    if (pattern.test(cleanMsg)) {
+      cleanMsg = cleanMsg.replace(pattern, '');
+      if (!resolvedType) resolvedType = mappedType;
+      break;
+    }
+  }
+  el.textContent = '';
+  if (resolvedType && TOAST_SVGS[resolvedType]) {
+    const iconSpan = document.createElement('span');
+    iconSpan.className = `toast-icon is-${resolvedType}`;
+    iconSpan.innerHTML = TOAST_SVGS[resolvedType];
+    el.appendChild(iconSpan);
+  }
+  const textSpan = document.createElement('span');
+  textSpan.textContent = cleanMsg;
+  el.appendChild(textSpan);
+
+  el.classList.add('show');
+  clearTimeout(toastTO);
+  toastTO = setTimeout(() => el.classList.remove('show'), 3000);
 }
 
 // ─── Titlebar ─────────────────────────────────────────────────────────────────

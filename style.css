@@ -450,6 +450,7 @@ body{font-family:var(--fb);background:var(--bg);color:var(--text);height:100vh;o
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 8px;
@@ -477,6 +478,11 @@ body{font-family:var(--fb);background:var(--bg);color:var(--text);height:100vh;o
   background: rgba(255, 170, 0, 0.12);
   border-color: rgba(255, 170, 0, 0.35);
   color: hsl(40, 100%, 75%);
+}
+.session-badge-icon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
 }
 .timer-display{font-family:var(--fd);font-size:clamp(3rem,8vw,5.5rem);font-weight:900;letter-spacing:.04em;display:flex;align-items:center;justify-content:center;margin-bottom:20px;transition:color .3s,text-shadow .3s}
 .timer-display.running{color:var(--game-color,var(--accent));text-shadow:0 0 24px var(--game-color,var(--accent-glow)),0 0 60px var(--game-color,var(--accent-glow))}
@@ -1843,7 +1849,13 @@ input[type=range]::-webkit-slider-thumb:hover{
 }
 
 /* TOAST */
-.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(70px);background:var(--s3);border:1px solid var(--border);color:var(--text);padding:10px 22px;border-radius:50px;font-size:.85rem;font-weight:600;font-family:var(--fc);letter-spacing:0.02em;box-shadow:0 6px 28px hsl(220,30%,3%,0.5);transition:transform .3s cubic-bezier(.34,1.56,.64,1);z-index:999;white-space:nowrap;max-width:90vw}
+.toast{display:inline-flex;align-items:center;gap:8px;position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(70px);background:var(--s3);border:1px solid var(--border);color:var(--text);padding:10px 20px;border-radius:50px;font-size:.85rem;font-weight:600;font-family:var(--fc);letter-spacing:0.02em;box-shadow:0 6px 28px hsl(220,30%,3%,0.5);transition:transform .3s cubic-bezier(.34,1.56,.64,1);z-index:999;white-space:nowrap;max-width:90vw}
+.toast-icon{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex-shrink:0}
+.toast-icon svg{width:15px;height:15px}
+.toast-icon.is-play,.toast-icon.is-success,.toast-icon.is-gameStart{color:var(--accent)}
+.toast-icon.is-pause,.toast-icon.is-warning{color:var(--warning)}
+.toast-icon.is-danger,.toast-icon.is-gameStop{color:#ff5e6c}
+.toast-icon.is-refresh,.toast-icon.is-info{color:#38bdf8}
 .sg-avatar-img {
   width: 38px;
   height: 38px;
