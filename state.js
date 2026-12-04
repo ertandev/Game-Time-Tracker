@@ -23,6 +23,7 @@ let settings = {
   altTabTimeout: 120,
   autoSaveOnClose: true,
   startMinimized: false,
+  autoLaunchOnGame: false,
   closeToTray: true,
   lang: (typeof navigator !== 'undefined' && navigator.language && navigator.language.startsWith('tr')) ? 'tr' : 'en'
 };
@@ -321,10 +322,13 @@ async function loadSettings() {
     } catch {}
   }
   if (s) {
-    settings = { afkTimeout: 600, altTabTimeout: 120, autoSaveOnClose: true, startMinimized: false, closeToTray: true, lang: navigator.language.startsWith('tr') ? 'tr' : 'en', ...s };
+    settings = { afkTimeout: 600, altTabTimeout: 120, autoSaveOnClose: true, startMinimized: false, autoLaunchOnGame: false, closeToTray: true, lang: navigator.language.startsWith('tr') ? 'tr' : 'en', ...s };
   }
   if (isElectron) {
     window.electronAPI.setCloseToTray(settings.closeToTray !== false);
+    if (window.electronAPI.setAutoLaunchOnGame) {
+      window.electronAPI.setAutoLaunchOnGame(!!settings.autoLaunchOnGame);
+    }
   }
 }
 

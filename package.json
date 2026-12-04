@@ -12,6 +12,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test tests/test_suite.js",
+    "build:watcher": "powershell -NoProfile -Command \"& 'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe' /nologo /target:winexe /optimize+ /win32icon:icon.ico /reference:System.Runtime.Serialization.dll /out:watcher/GameTimeWatcher.exe watcher/GameTimeWatcher.cs\"",
     "dist": "electron-builder",
     "release": "electron-builder --publish always"
   },
@@ -26,6 +27,12 @@
     "directories": {
       "output": "dist"
     },
+    "extraResources": [
+      {
+        "from": "watcher/GameTimeWatcher.exe",
+        "to": "GameTimeWatcher.exe"
+      }
+    ],
     "win": {
       "target": [
         "nsis"

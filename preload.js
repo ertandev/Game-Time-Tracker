@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   storeWrite:    (key, data) => ipcRenderer.invoke('store-write', key, data),
   setCloseToTray:(val) => ipcRenderer.send('set-close-to-tray', val),
   setStartup:    (openAtLogin, startMinimized) => ipcRenderer.send('set-startup', { openAtLogin, startMinimized }),
+  setAutoLaunchOnGame: (val) => ipcRenderer.send('set-auto-launch-on-game', val),
   openExternal:  (url) => ipcRenderer.send('open-external', url),
   checkForUpdates: () => ipcRenderer.send('check-for-updates-manual'),
   quitAndInstall: () => ipcRenderer.send('quit-and-install'),

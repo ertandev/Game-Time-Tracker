@@ -14,6 +14,7 @@ function openSettingsModal() {
   altTabSliderEl.value = settings.altTabTimeout; altTabValEl.textContent = fmtSec(settings.altTabTimeout);
   $('autoSaveCheckbox').checked = !!settings.autoSaveOnClose;
   $('startupCheckbox').checked = !!settings.startMinimized;
+  $('autoLaunchOnGameCheckbox').checked = !!settings.autoLaunchOnGame;
   $('closeToTrayCheckbox').checked = settings.closeToTray !== false;
   
   const modalBody = $('settingsOverlay').querySelector('.modal-body');
@@ -130,11 +131,13 @@ $('settingsSave').addEventListener('click', () => {
   settings.altTabTimeout = parseInt(altTabSliderEl.value);
   settings.autoSaveOnClose = $('autoSaveCheckbox').checked;
   settings.startMinimized = $('startupCheckbox').checked;
+  settings.autoLaunchOnGame = $('autoLaunchOnGameCheckbox').checked;
   settings.closeToTray = $('closeToTrayCheckbox').checked;
   settings.lang = $('langSelect').value;
   saveSettings();
   if (isElectron) {
     window.electronAPI.setStartup(settings.startMinimized, settings.startMinimized);
+    window.electronAPI.setAutoLaunchOnGame(settings.autoLaunchOnGame);
     window.electronAPI.setCloseToTray(settings.closeToTray);
   }
   $('settingsOverlay').classList.remove('open');
@@ -164,6 +167,7 @@ $('resetSettingsBtn').addEventListener('click', () => {
       altTabTimeout: 120,
       autoSaveOnClose: true,
       startMinimized: false,
+      autoLaunchOnGame: false,
       closeToTray: true,
       lang: navigator.language.startsWith('tr') ? 'tr' : 'en'
     };
@@ -174,11 +178,13 @@ $('resetSettingsBtn').addEventListener('click', () => {
     altTabValEl.textContent = fmtSec(settings.altTabTimeout);
     $('autoSaveCheckbox').checked = !!settings.autoSaveOnClose;
     $('startupCheckbox').checked = !!settings.startMinimized;
+    $('autoLaunchOnGameCheckbox').checked = !!settings.autoLaunchOnGame;
     $('closeToTrayCheckbox').checked = settings.closeToTray !== false;
     $('langSelect').value = settings.lang;
     
     if (isElectron) {
       window.electronAPI.setStartup(settings.startMinimized, settings.startMinimized);
+      window.electronAPI.setAutoLaunchOnGame(settings.autoLaunchOnGame);
       window.electronAPI.setCloseToTray(settings.closeToTray);
     }
     applyLanguage();

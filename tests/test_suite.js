@@ -422,3 +422,12 @@ test('fmtSessionTime distinguishes midnight rollover across different days', () 
   assert.ok(resCross.includes('Dün') && resCross.includes('Bugün'));
 });
 
+// ─── 13. Auto-Launch Watcher Default Setting & Binary Presence ─────────────────
+test('settings defaults autoLaunchOnGame to false and watcher files exist', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  assert.equal(settings.autoLaunchOnGame, false);
+  assert.equal(fs.existsSync(path.join(__dirname, '..', 'watcher', 'GameTimeWatcher.cs')), true);
+  assert.equal(fs.existsSync(path.join(__dirname, '..', 'watcher', 'GameTimeWatcher.exe')), true);
+});
+

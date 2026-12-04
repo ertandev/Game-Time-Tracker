@@ -1,6 +1,6 @@
 const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, shell, dialog, powerMonitor, session } = require('electron');
 const path  = require('path');
-const { exec, spawn } = require('child_process');
+const { exec, execFile, spawn } = require('child_process');
 const { autoUpdater } = require('electron-updater');
 const fs = require('fs');
 
@@ -9,6 +9,9 @@ if (!gotTheLock) {
   app.quit();
 } else {
   app.on('second-instance', (event, commandLine, workingDirectory) => {
+    if (commandLine.includes('--hidden') || commandLine.includes('--minimized')) {
+      return;
+    }
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.show();
@@ -28,6 +31,7 @@ let idleProcess   = null;
 let currentLang   = 'tr';
 let isManualCheck = false;
 let closeToTray   = true;
+let autoLaunchOnGameEnabled = false;
 
 const MAIN_TRANSLATIONS = {
   tr: { open: 'Aç', exit: 'Çıkış', defaultToolTip: 'GameTime Tracker' },
@@ -327,6 +331,121 @@ ipcMain.on('set-startup', (_, { openAtLogin, startMinimized }) => {
 
 ipcMain.on('set-close-to-tray', (_, value) => {
   closeToTray = !!value;
+});
+
+// ─── Background Game Launch Watcher ───────────────────────────────────────────
+function getWatcherExePath() {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'GameTimeWatcher.exe')
+    : path.join(__dirname, 'watcher', 'GameTimeWatcher.exe');
+}
+
+function getWatcherConfigPath() {
+  return path.join(app.getPath('userData'), 'watcher-config.json');
+}
+
+function getWatcherPidPath() {
+  return path.join(app.getPath('userData'), 'watcher-app.pid');
+}
+
+function writeWatcherPid() {
+  try {
+    fs.mkdirSync(app.getPath('userData'), { recursive: true });
+    fs.writeFileSync(getWatcherPidPath(), String(process.pid), 'utf8');
+  } catch (e) {
+    console.error('Failed to write watcher PID file:', e);
+  }
+}
+
+function removeWatcherPid() {
+  try {
+    const pidPath = getWatcherPidPath();
+    if (fs.existsSync(pidPath)) {
+      fs.unlinkSync(pidPath);
+    }
+  } catch (e) {
+    console.error('Failed to remove watcher PID file:', e);
+  }
+}
+
+function writeWatcherConfig(enabled) {
+  const userData = app.getPath('userData');
+  fs.mkdirSync(userData, { recursive: true });
+  const args = [];
+  if (!app.isPackaged) {
+    args.push(app.getAppPath());
+  }
+  args.push('--hidden');
+
+  const cfg = {
+    enabled: !!enabled,
+    gamesFile: path.join(userData, 'gtt_games_v4.json'),
+    pidFile: getWatcherPidPath(),
+    appExe: app.getPath('exe'),
+    appArgs: args,
+    pollIntervalMs: 3000
+  };
+  fs.writeFileSync(getWatcherConfigPath(), JSON.stringify(cfg, null, 2), 'utf8');
+}
+
+function setWatcherStartupRegistry(enabled) {
+  if (process.platform !== 'win32') return;
+  const runKey = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
+  const valueName = 'GameTimeTrackerWatcher';
+  if (enabled) {
+    const watcherExe = getWatcherExePath();
+    const configPath = getWatcherConfigPath();
+    const cmdValue = `"${watcherExe}" --config "${configPath}"`;
+    execFile('reg', ['add', runKey, '/v', valueName, '/t', 'REG_SZ', '/d', cmdValue, '/f'], { windowsHide: true }, (err) => {
+      if (err) console.error('Failed to add watcher startup registry key:', err);
+    });
+  } else {
+    execFile('reg', ['delete', runKey, '/v', valueName, '/f'], { windowsHide: true }, () => {});
+  }
+}
+
+function startWatcherProcess() {
+  if (process.platform !== 'win32') return;
+  const watcherExe = getWatcherExePath();
+  if (!fs.existsSync(watcherExe)) {
+    console.warn('Watcher executable not found:', watcherExe);
+    return;
+  }
+  try {
+    const child = spawn(watcherExe, ['--config', getWatcherConfigPath()], {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true
+    });
+    child.unref();
+  } catch (e) {
+    console.error('Failed to start watcher process:', e);
+  }
+}
+
+function stopWatcherProcess() {
+  if (process.platform !== 'win32') return;
+  execFile('taskkill', ['/F', '/IM', 'GameTimeWatcher.exe'], { windowsHide: true }, () => {});
+}
+
+function syncAutoLaunchOnGame(enabled) {
+  autoLaunchOnGameEnabled = !!enabled;
+  if (process.platform !== 'win32') return;
+  try {
+    writeWatcherConfig(autoLaunchOnGameEnabled);
+    setWatcherStartupRegistry(autoLaunchOnGameEnabled);
+    if (autoLaunchOnGameEnabled) {
+      startWatcherProcess();
+    } else {
+      stopWatcherProcess();
+    }
+  } catch (e) {
+    console.error('Failed to sync autoLaunchOnGame:', e);
+  }
+}
+
+ipcMain.on('set-auto-launch-on-game', (_, value) => {
+  syncAutoLaunchOnGame(!!value);
 });
 
 let isWatchingProcesses = false;
@@ -1163,6 +1282,7 @@ app.whenReady().then(() => {
     );
   }
 
+  writeWatcherPid();
   createWindow();
   createTray();
   startIdlePoller();
@@ -1189,6 +1309,15 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   app.isQuitting = true;
+  removeWatcherPid();
+  if (autoLaunchOnGameEnabled) {
+    try {
+      writeWatcherConfig(true);
+      startWatcherProcess();
+    } catch (e) {
+      console.error('Failed to ensure watcher on quit:', e);
+    }
+  }
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('power-event', 'quit');
   }

@@ -1,3 +1,9 @@
+!macro customInit
+  nsExec::ExecToStack 'taskkill /F /IM GameTimeWatcher.exe'
+  Pop $0
+  Pop $1
+!macroend
+
 !macro customHeader
   !include nsDialogs.nsh
   !include LogicLib.nsh
@@ -133,6 +139,12 @@
 !macroend
 
 !macro customUnInstall
+  # Stop background game watcher and remove its startup entry
+  nsExec::ExecToStack 'taskkill /F /IM GameTimeWatcher.exe'
+  Pop $0
+  Pop $1
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "GameTimeTrackerWatcher"
+
   # Delete the desktop shortcut
   WinShell::UninstShortcut "$oldDesktopLink"
   Delete "$oldDesktopLink"
