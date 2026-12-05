@@ -1498,6 +1498,8 @@ document.addEventListener('keydown', (e) => {
     } else if ($('promptOverlay')?.classList.contains('open')) {
       $('promptOverlay').classList.remove('open');
       promptCb = null;
+    } else if (undoEntry) {
+      dismissUndo();
     }
   }
 });
@@ -1949,6 +1951,7 @@ function toast(msg, iconType) {
   textSpan.className = 'toast-text';
   textSpan.textContent = cleanMsg;
   item.appendChild(textSpan);
+  item.addEventListener('click', () => dismissToastItem(item));
 
   list.appendChild(item);
   animateToastListShift(beforeRects);
@@ -2088,6 +2091,7 @@ async function performUndo() {
 }
 
 $('undoToastBtn')?.addEventListener('click', performUndo);
+$('undoToastClose')?.addEventListener('click', dismissUndo);
 
 // Ctrl+Z while the undo bar is visible (not while typing in a field)
 document.addEventListener('keydown', (e) => {
@@ -2205,21 +2209,34 @@ function initTooltip() {
     tooltipEl.textContent = text;
     tooltipEl.classList.add('visible');
     
-    // Position calculations centered above the target element
+    // Position calculations
     const rect = target.getBoundingClientRect();
     const tooltipRect = tooltipEl.getBoundingClientRect();
-    
-    let left = rect.left + (rect.width / 2) - (tooltipRect.width / 2);
-    let top = rect.top - tooltipRect.height - 8;
-    
-    // Boundaries check
-    if (left < 10) left = 10;
-    if (left + tooltipRect.width > window.innerWidth - 10) {
-      left = window.innerWidth - tooltipRect.width - 10;
-    }
-    if (top < 10) {
-      // If tooltip goes off-screen at the top, position it below the element instead
-      top = rect.bottom + 8;
+    const isCollapsedSidebar = document.body.classList.contains('sidebar-collapsed') || window.innerWidth <= 700;
+
+    let left, top;
+    if (target.dataset.tooltipPos === 'right' && isCollapsedSidebar) {
+      left = rect.right + 10;
+      top = rect.top + (rect.height / 2) - (tooltipRect.height / 2);
+      if (left + tooltipRect.width > window.innerWidth - 10) {
+        left = window.innerWidth - tooltipRect.width - 10;
+      }
+      if (top < 44) top = 44;
+      const maxTop = Math.max(44, window.innerHeight - tooltipRect.height - 10);
+      if (top > maxTop) top = maxTop;
+    } else {
+      left = rect.left + (rect.width / 2) - (tooltipRect.width / 2);
+      top = rect.top - tooltipRect.height - 8;
+
+      // Boundaries check
+      if (left < 10) left = 10;
+      if (left + tooltipRect.width > window.innerWidth - 10) {
+        left = window.innerWidth - tooltipRect.width - 10;
+      }
+      if (top < 10) {
+        // If tooltip goes off-screen at the top, position it below the element instead
+        top = rect.bottom + 8;
+      }
     }
     
     tooltipEl.style.left = `${left}px`;
@@ -2251,11 +2268,107 @@ function initTooltip() {
   });
 }
 
+const SIDEBAR_DEFAULT_W = 240;
+const SIDEBAR_MIN_W = 190;
+const SIDEBAR_MAX_W = 420;
+
+function clampSidebarWidth(w) {
+  const dynamicMax = Math.max(SIDEBAR_MIN_W, Math.min(SIDEBAR_MAX_W, Math.floor(window.innerWidth * 0.42)));
+  const num = Number(w);
+  if (!Number.isFinite(num)) return SIDEBAR_DEFAULT_W;
+  return Math.round(Math.max(SIDEBAR_MIN_W, Math.min(dynamicMax, num)));
+}
+
+function applySidebarWidth() {
+  const appliedW = clampSidebarWidth(settings.sidebarWidth ?? SIDEBAR_DEFAULT_W);
+  document.documentElement.style.setProperty('--sidebar-expanded-w', `${appliedW}px`);
+}
+
+function applySidebarState() {
+  applySidebarWidth();
+  const collapsed = !!settings.sidebarCollapsed;
+  document.body.classList.toggle('sidebar-collapsed', collapsed);
+  const toggleBtn = $('sidebarToggleBtn');
+  if (toggleBtn) {
+    toggleBtn.dataset.tooltipKey = collapsed ? 'tt_sidebar_expand' : 'tt_sidebar_collapse';
+    toggleBtn.setAttribute('aria-expanded', String(!collapsed));
+  }
+  if (typeof window.hideSidebarHoverTooltip === 'function') {
+    window.hideSidebarHoverTooltip();
+  }
+}
+window.applySidebarState = applySidebarState;
+
+$('sidebarToggleBtn')?.addEventListener('click', () => {
+  settings.sidebarCollapsed = !settings.sidebarCollapsed;
+  applySidebarState();
+  saveSettings();
+});
+
+const sidebarResizer = $('sidebarResizer');
+if (sidebarResizer) {
+  let isResizing = false;
+  let startX = 0;
+  let startW = SIDEBAR_DEFAULT_W;
+
+  sidebarResizer.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    if (settings.sidebarCollapsed || window.innerWidth <= 700) return;
+    const sidebarEl = $('sidebar');
+    if (!sidebarEl) return;
+    isResizing = true;
+    startX = e.clientX;
+    startW = sidebarEl.getBoundingClientRect().width;
+    sidebarResizer.classList.add('is-resizing');
+    document.body.classList.add('sidebar-resizing');
+    sidebarResizer.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+
+  sidebarResizer.addEventListener('pointermove', (e) => {
+    if (!isResizing) return;
+    const nextW = clampSidebarWidth(startW + (e.clientX - startX));
+    settings.sidebarWidth = nextW;
+    document.documentElement.style.setProperty('--sidebar-expanded-w', `${nextW}px`);
+  });
+
+  const stopResize = (e) => {
+    if (!isResizing) return;
+    isResizing = false;
+    sidebarResizer.classList.remove('is-resizing');
+    document.body.classList.remove('sidebar-resizing');
+    try { sidebarResizer.releasePointerCapture(e.pointerId); } catch {}
+    saveSettings();
+  };
+  sidebarResizer.addEventListener('pointerup', stopResize);
+  sidebarResizer.addEventListener('pointercancel', stopResize);
+
+  sidebarResizer.addEventListener('dblclick', () => {
+    if (settings.sidebarCollapsed || window.innerWidth <= 700) return;
+    settings.sidebarWidth = SIDEBAR_DEFAULT_W;
+    applySidebarWidth();
+    saveSettings();
+  });
+}
+
+window.addEventListener('blur', () => {
+  if (typeof window.hideSidebarHoverTooltip === 'function') {
+    window.hideSidebarHoverTooltip();
+  }
+});
+window.addEventListener('resize', () => {
+  applySidebarWidth();
+  if (typeof window.hideSidebarHoverTooltip === 'function') {
+    window.hideSidebarHoverTooltip();
+  }
+});
+
 // ─── Init ─────────────────────────────────────────────────────────────────────
 async function init() {
   await loadSettings();
   await loadGames();
   applyLanguage();
+  applySidebarState();
   initTooltip();
   
   // Fetch and display dynamic app version in settings

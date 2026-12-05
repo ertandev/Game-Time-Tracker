@@ -15,13 +15,13 @@ const TRANSLATIONS = {
     save: "Kaydet",
     add: "Ekle",
     yes: "Evet",
-    
+
     today: "Bugün",
     total: "Toplam",
     best: "En Uzun",
     session: "Oturum",
     session_history: "Oturum Geçmişi",
-    
+
     settings_modal_title: "Global Ayarlar",
     settings_section_afk: "Oyun İçi AFK",
     settings_afk_label: "Oyun açıkken hiç input olmayınca ne kadar sonra dursun?",
@@ -43,7 +43,7 @@ const TRANSLATIONS = {
     settings_closetotray_hint: "Pencereyi kapatırken, çıkış yapmak yerine uygulamayı sistem tepsisine küçült",
     about_rights: "Tüm Hakları Saklıdır.",
     settings_section_lang: "Dil / Language",
-    
+
     add_game_modal_title: "Oyun Ekle",
     game_name_label: "Oyun Adı",
     game_name_placeholder: "Örn: Resident Evil 2",
@@ -58,7 +58,7 @@ const TRANSLATIONS = {
     scan_no_procs: "Hiç process bulunamadı",
     scan_error: "Hata oluştu",
     scan_electron_required: "Electron gerekli",
-    
+
     confirm_title: "Emin misin?",
     confirm_delete_session_title: "Oturumu Sil",
     confirm_delete_session_text: "Bu oturum kalıcı olarak silinecek.",
@@ -70,27 +70,27 @@ const TRANSLATIONS = {
     confirm_delete_game_text: '"NAME" ve tüm oturumları silinecek.',
     confirm_update_title: "Güncellemeyi Uygula",
     confirm_update_text: "Uygulama kapatılıp en son sürüm yüklenecek. Şimdi yeniden başlatılsın mı?",
-    
+
     status_ready: "Hazır",
     status_running: "Çalışıyor",
     status_paused: "Duraklatıldı",
     status_autopaused: "Hareketsizlik",
-    
+
     badge_waiting: "Oturum bekleniyor",
     badge_paused: "Duraklatıldı",
     badge_running: "Çalışıyor",
-    
+
     exe_not_assigned: "EXE atanmamış",
     exe_watching: "EXE izleniyor",
     exe_manual_mode: "Manuel mod",
     exe_running: "NAME çalışıyor",
     exe_waiting: "Bekleniyor",
     exe_none: "EXE yok",
-    
+
     inact_afk_tolerance: "AFK toleransı",
     inact_ingame_afk: "Oyun içi AFK",
     inact_alttab_time: "Alt-tab süresi",
-    
+
     toast_afk_paused: "⏸ AFK — duraklatıldı",
     toast_returned_resumed: "▶ Oyuna döndün — devam ediyor",
     toast_ingame_afk_paused: "⏸ Oyun içi AFK — duraklatıldı",
@@ -115,19 +115,19 @@ const TRANSLATIONS = {
     toast_session_too_short: "⚠️ Oturum minimum süreden (DURATION) kısa olduğu için kaydedilmedi",
     prompt_change_exe_title: "Takip Edilen EXE Değiştir",
     prompt_change_exe_label: "İzlenecek process adını (.exe) girin:",
-    
+
     dur_hour: "sa",
     dur_min: "dk",
     dur_sec: "sn",
     date_today: "Bugün",
     date_yesterday: "Dün",
     no_games_yet: "Henüz oyun yok",
-    
+
     start: "Başlat",
     pause: "Duraklat",
     resume: "Devam",
     stop: "Bitir",
-    
+
     check_updates: "Güncellemeleri Denetle",
     update_checking: "Güncellemeler denetleniyor...",
     update_available: "Yeni sürüm (vVERSION) mevcut. İndiriliyor...",
@@ -147,7 +147,7 @@ const TRANSLATIONS = {
     menu_change_exe: "Takip Edilen EXE Değiştir...",
     menu_clear_sessions: "Oturum Geçmişini Temizle",
     menu_delete: "Oyunu Sil",
-    
+
     settings_section_maintenance: "Bakım ve Veri",
     settings_reset_btn: "Ayarları Sıfırla",
     settings_delete_all_data_btn: "Tüm Verileri Temizle (Oyunlar & Oturumlar)",
@@ -157,7 +157,7 @@ const TRANSLATIONS = {
     confirm_delete_all_data_text: "DİKKAT: Kayıtlı tüm oyunlarınız ve oturum geçmişleriniz kalıcı olarak silinecek! Bu işlem geri alınamaz. Devam etmek istiyor musunuz?",
     toast_settings_reset: "🔄 Ayarlar varsayılana sıfırlandı",
     toast_all_data_deleted: "🗑 Tüm oyunlar ve oturum geçmişleri silindi",
-    
+
     // DLC / Sub-timers
     dlc_title: "DLC'ler & Alt Hedefler",
     dlc_overall: "Tümü / Genel",
@@ -174,7 +174,7 @@ const TRANSLATIONS = {
     confirm_delete_selected_dlc_text: "Seçilen COUNT DLC/alt hedef silinecek. Mevcut oturumları silinmeyecek fakat etiketsiz kalacaktır. Devam etmek istiyor musunuz?",
     toast_selected_dlc_deleted: "🗑 Seçilen DLC'ler silindi",
     toast_err_no_dlc_selected: "⚠️ Hiç DLC seçilmedi",
-    
+
     // Multi-select sessions
     select: "Seç",
     selected: "Seçildi",
@@ -184,7 +184,7 @@ const TRANSLATIONS = {
     confirm_delete_selected_text: "Seçilen COUNT oturum kalıcı olarak silinecek. Devam etmek istiyor musunuz?",
     toast_selected_deleted: "🗑 Seçilen oturumlar silindi",
     toast_err_no_selected: "⚠️ Hiç oturum seçilmedi",
-    
+
     // HLTB
     hltb_main_story: "Ana Hikaye",
     hltb_main_extras: "Ana + Ekstralar",
@@ -215,7 +215,7 @@ const TRANSLATIONS = {
     tt_metacritic: "Metacritic Puanları (Metascore / Kullanıcı Puanı) - Tıkla ve Metacritic Sayfasına Git",
     tt_ign: "IGN Puanı (Tıkla ve IGN İncelemesine Git)",
     tt_opencritic: "OpenCritic Puanı (Ortalama / Tavsiye Etme Oranı) - Tıkla ve OpenCritic Sayfasına Git",
-    
+
     // Tooltips
     tt_settings: "Global ayarları ve tercihleri yapılandır",
     tt_browse_exe: "Bilgisayardan oyunun çalıştırılabilir (.exe) dosyasını seç",
@@ -224,6 +224,8 @@ const TRANSLATIONS = {
     tt_max: "Pencereyi boyutlandır / tam ekran yap",
     tt_close: "Uygulamayı kapat",
     tt_add_game: "Takip etmek için kütüphaneye yeni oyun ekle",
+    tt_sidebar_collapse: "Kenar çubuğunu daralt",
+    tt_sidebar_expand: "Kenar çubuğunu genişlet",
     tt_delete_game: "Seçili oyunu ve tüm oturum verilerini sil",
     tt_start: "Oyun süresini kaydetmeye başla",
     tt_pause: "Zamanlayıcıyı geçici olarak duraklat",
@@ -234,7 +236,7 @@ const TRANSLATIONS = {
     tt_clear_sessions: "Bu oyunun tüm oturum geçmişini temizle",
     tt_hltb_link: "HowLongToBeat verilerini aramak ve eşleştirmek için pencere açar",
     tt_hltb_unlink: "Bu oyunun HowLongToBeat verileriyle olan eşleşmesini kaldır",
-    
+
     manual_session_add_btn: "＋ Oturum Ekle",
     add_session_modal_title: "Manuel Oturum Ekle",
     edit_session_modal_title: "Oturumu Düzenle",
@@ -285,13 +287,13 @@ const TRANSLATIONS = {
     save: "Save",
     add: "Add",
     yes: "Yes",
-    
+
     today: "Today",
     total: "Total",
     best: "Longest",
     session: "Sessions",
     session_history: "Session History",
-    
+
     settings_modal_title: "Global Settings",
     settings_section_afk: "In-Game AFK",
     settings_afk_label: "Pause after how much keyboard/mouse inactivity?",
@@ -313,7 +315,7 @@ const TRANSLATIONS = {
     settings_closetotray_hint: "When closing the window, minimize the application to the system tray instead of exiting",
     about_rights: "All Rights Reserved.",
     settings_section_lang: "Language / Dil",
-    
+
     add_game_modal_title: "Add Game",
     game_name_label: "Game Name",
     game_name_placeholder: "e.g., Resident Evil 2",
@@ -328,7 +330,7 @@ const TRANSLATIONS = {
     scan_no_procs: "No processes found",
     scan_error: "An error occurred",
     scan_electron_required: "Electron required",
-    
+
     confirm_title: "Are you sure?",
     confirm_delete_session_title: "Delete Session",
     confirm_delete_session_text: "This session will be permanently deleted.",
@@ -340,27 +342,27 @@ const TRANSLATIONS = {
     confirm_delete_game_text: '"NAME" and all its sessions will be deleted.',
     confirm_update_title: "Apply Update",
     confirm_update_text: "The app will close to install the latest version. Restart now?",
-    
+
     status_ready: "Ready",
     status_running: "Running",
     status_paused: "Paused",
     status_autopaused: "Inactivity",
-    
+
     badge_waiting: "Waiting for session",
     badge_paused: "Paused",
     badge_running: "Running",
-    
+
     exe_not_assigned: "EXE not assigned",
     exe_watching: "EXE watching",
     exe_manual_mode: "Manual mode",
     exe_running: "NAME is running",
     exe_waiting: "Waiting",
     exe_none: "No EXE",
-    
+
     inact_afk_tolerance: "AFK tolerance",
     inact_ingame_afk: "In-game AFK",
     inact_alttab_time: "Alt-tab duration",
-    
+
     toast_afk_paused: "⏸ AFK — paused",
     toast_returned_resumed: "▶ Returned to game — resumed",
     toast_ingame_afk_paused: "⏸ In-game AFK — paused",
@@ -385,19 +387,19 @@ const TRANSLATIONS = {
     toast_session_too_short: "⚠️ Session shorter than minimum duration (DURATION) — not saved",
     prompt_change_exe_title: "Change Watched EXE",
     prompt_change_exe_label: "Enter process name (.exe) to watch:",
-    
+
     dur_hour: "h",
     dur_min: "m",
     dur_sec: "s",
     date_today: "Today",
     date_yesterday: "Yesterday",
     no_games_yet: "No games yet",
-    
+
     start: "Start",
     pause: "Pause",
     resume: "Resume",
     stop: "Stop",
-    
+
     check_updates: "Check for Updates",
     update_checking: "Checking for updates...",
     update_available: "New version (vVERSION) is available. Downloading...",
@@ -417,7 +419,7 @@ const TRANSLATIONS = {
     menu_change_exe: "Change Watched EXE...",
     menu_clear_sessions: "Clear Session History",
     menu_delete: "Delete Game",
-    
+
     settings_section_maintenance: "Maintenance & Data",
     settings_reset_btn: "Reset Settings",
     settings_delete_all_data_btn: "Delete All Data (Games & Sessions)",
@@ -427,7 +429,7 @@ const TRANSLATIONS = {
     confirm_delete_all_data_text: "WARNING: All your games and session history will be permanently deleted! This action cannot be undone. Do you want to continue?",
     toast_settings_reset: "🔄 Settings reset to defaults",
     toast_all_data_deleted: "🗑 All games and session history deleted",
-    
+
     // DLC / Sub-timers
     dlc_title: "DLCs & Sub-targets",
     dlc_overall: "Overall",
@@ -444,7 +446,7 @@ const TRANSLATIONS = {
     confirm_delete_selected_dlc_text: "Selected COUNT DLCs/sub-targets will be deleted. Existing sessions will not be deleted but will lose their tag. Do you want to continue?",
     toast_selected_dlc_deleted: "🗑 Selected DLCs deleted",
     toast_err_no_dlc_selected: "⚠️ No DLCs selected",
-    
+
     // Multi-select sessions
     select: "Select",
     selected: "Selected",
@@ -454,7 +456,7 @@ const TRANSLATIONS = {
     confirm_delete_selected_text: "Selected COUNT sessions will be permanently deleted. Do you want to continue?",
     toast_selected_deleted: "🗑 Selected sessions deleted",
     toast_err_no_selected: "⚠️ No sessions selected",
-    
+
     // HLTB
     hltb_main_story: "Main Story",
     hltb_main_extras: "Main + Extra",
@@ -485,7 +487,7 @@ const TRANSLATIONS = {
     tt_metacritic: "Metacritic Ratings (Metascore / User Score) - Click to open Metacritic page",
     tt_ign: "IGN Score (Click to open IGN review search)",
     tt_opencritic: "OpenCritic Score (Average / Recommended Percent) - Click to open OpenCritic page",
-    
+
     // Tooltips
     tt_settings: "Configure global settings and preferences",
     tt_browse_exe: "Select the game executable (.exe) file from your computer",
@@ -494,6 +496,8 @@ const TRANSLATIONS = {
     tt_max: "Maximize or restore window size",
     tt_close: "Close application",
     tt_add_game: "Add a new game to library for tracking",
+    tt_sidebar_collapse: "Collapse sidebar",
+    tt_sidebar_expand: "Expand sidebar",
     tt_delete_game: "Delete selected game and all session data",
     tt_start: "Start tracking play time",
     tt_pause: "Temporarily pause the timer",
@@ -504,7 +508,7 @@ const TRANSLATIONS = {
     tt_clear_sessions: "Clear all tracking session history for this game",
     tt_hltb_link: "Open search window to match game with HowLongToBeat data",
     tt_hltb_unlink: "Remove HowLongToBeat match for this game",
-    
+
     manual_session_add_btn: "＋ Add Session",
     add_session_modal_title: "Add Manual Session",
     edit_session_modal_title: "Edit Session",
@@ -547,7 +551,7 @@ function applyLanguage() {
   const lang = settings.lang || 'tr';
   document.documentElement.lang = lang;
   const dict = TRANSLATIONS[lang] || TRANSLATIONS.tr;
-  
+
   document.querySelectorAll('[data-i18n]').forEach(el => {
     const key = el.dataset.i18n;
     if (dict[key]) el.innerHTML = dict[key];
@@ -592,7 +596,7 @@ function renderUpdateStatus() {
   const btnCheckUpdate = $('btnCheckUpdate');
   const updateStatusText = $('updateStatusText');
   const btnUpdate = $('btnUpdate');
-  
+
   if (btnUpdate) {
     btnUpdate.classList.toggle('hidden', !window.lastUpdateStatus || window.lastUpdateStatus.status !== 'downloaded');
   }

@@ -192,6 +192,8 @@ $('resetSettingsBtn').addEventListener('click', () => {
       startMinimized: false,
       autoLaunchOnGame: false,
       closeToTray: true,
+      sidebarCollapsed: false,
+      sidebarWidth: 240,
       lang: navigator.language.startsWith('tr') ? 'tr' : 'en'
     };
     saveSettings();
@@ -213,6 +215,7 @@ $('resetSettingsBtn').addEventListener('click', () => {
       window.electronAPI.setCloseToTray(settings.closeToTray);
     }
     applyLanguage();
+    if (typeof applySidebarState === 'function') applySidebarState();
     renderSidebar();
     if (selectedId) {
       renderGameHeader();

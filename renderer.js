@@ -825,7 +825,109 @@ const DragManager = (() => {
 })();
 
 
+let hoveredSidebarGameId = null;
+let hoveredSidebarAnchorRect = null;
+let sidebarHoverBound = false;
+
+function isSidebarIconOnly() {
+  return document.body.classList.contains('sidebar-collapsed') || window.innerWidth <= 700;
+}
+
+function hideSidebarHoverTooltip() {
+  hoveredSidebarGameId = null;
+  hoveredSidebarAnchorRect = null;
+  $('sidebarHoverTooltip')?.classList.remove('visible');
+}
+window.hideSidebarHoverTooltip = hideSidebarHoverTooltip;
+
+function updateSidebarHoverTooltipContent(g) {
+  const tip = $('sidebarHoverTooltip');
+  const nameEl = $('shtName');
+  const timeEl = $('shtTime');
+  const statusEl = $('shtStatus');
+  if (!tip || !nameEl || !timeEl || !statusEl || !g) return;
+
+  tip.style.setProperty('--sht-color', g.color || 'var(--accent)');
+  nameEl.textContent = g.name;
+
+  const target = (selectedId === g.id) ? sessionFilterTab : 'overall';
+  const ms = filteredTotalMs(g, target);
+  timeEl.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span></span>`;
+  const timeTextEl = timeEl.querySelector('span');
+  if (timeTextEl) timeTextEl.textContent = fmtShort(ms);
+
+  if (activeGameId === g.id && activeState) {
+    const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+    const isPaused = activeState.isPaused || activeState.isAutoPaused;
+    statusEl.className = 'sht-status ' + (isPaused ? 'is-paused' : 'is-running');
+    statusEl.textContent = isPaused ? dict.status_paused : dict.status_running;
+  } else {
+    statusEl.className = 'sht-status';
+    statusEl.textContent = '';
+  }
+}
+
+function showSidebarHoverTooltip(gameId, itemEl) {
+  if (!isSidebarIconOnly() || (typeof DragManager !== 'undefined' && DragManager.isDragging && DragManager.isDragging())) {
+    hideSidebarHoverTooltip();
+    return;
+  }
+  const g = gameById(gameId);
+  const tip = $('sidebarHoverTooltip');
+  if (!g || !itemEl || !tip) return;
+
+  hoveredSidebarGameId = gameId;
+  hoveredSidebarAnchorRect = itemEl.getBoundingClientRect();
+  updateSidebarHoverTooltipContent(g);
+
+  tip.classList.add('visible');
+  const tipRect = tip.getBoundingClientRect();
+  const left = hoveredSidebarAnchorRect.right + 12;
+  let top = hoveredSidebarAnchorRect.top + (hoveredSidebarAnchorRect.height / 2) - (tipRect.height / 2);
+  const maxTop = Math.max(46, window.innerHeight - tipRect.height - 10);
+  if (top < 46) top = 46;
+  if (top > maxTop) top = maxTop;
+
+  tip.style.left = `${left}px`;
+  tip.style.top = `${top}px`;
+}
+
+function refreshSidebarHoverTooltip() {
+  if (!hoveredSidebarGameId) return;
+  if (!isSidebarIconOnly()) {
+    hideSidebarHoverTooltip();
+    return;
+  }
+  const g = gameById(hoveredSidebarGameId);
+  if (!g) {
+    hideSidebarHoverTooltip();
+    return;
+  }
+  updateSidebarHoverTooltipContent(g);
+}
+
+function initSidebarHoverTooltip() {
+  if (sidebarHoverBound) return;
+  const el = $('sidebarGames');
+  if (!el) return;
+  sidebarHoverBound = true;
+
+  el.addEventListener('mouseover', (e) => {
+    const item = e.target.closest('.sg-item');
+    if (item && item.dataset.gid) {
+      showSidebarHoverTooltip(item.dataset.gid, item);
+    } else {
+      hideSidebarHoverTooltip();
+    }
+  });
+  el.addEventListener('mouseleave', hideSidebarHoverTooltip);
+  el.addEventListener('mousedown', hideSidebarHoverTooltip);
+  el.addEventListener('scroll', hideSidebarHoverTooltip);
+  el.addEventListener('contextmenu', hideSidebarHoverTooltip);
+}
+
 function renderSidebar() {
+  initSidebarHoverTooltip();
   if (typeof DragManager !== 'undefined' && DragManager.isDragging && DragManager.isDragging()) {
     return;
   }
@@ -833,6 +935,7 @@ function renderSidebar() {
   const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
   el.textContent = ''; // clear existing
   if(!games.length) {
+    hideSidebarHoverTooltip();
     const p = document.createElement('p');
     p.style.fontSize = '.72rem';
     p.style.color = 'var(--muted)';
@@ -910,9 +1013,33 @@ function renderSidebar() {
     });
     el.appendChild(item);
   });
+  refreshSidebarHoverTooltip();
+}
+
+let gameSwitchAnimTO = null;
+
+function triggerGameSwitchAnimation(direction = 'down') {
+  const page = $('gamePage');
+  if (!page) return;
+  clearTimeout(gameSwitchAnimTO);
+  page.classList.remove('switch-enter-down', 'switch-enter-up');
+  void page.offsetWidth; // force reflow so rapid clicks restart cleanly
+  page.classList.add(direction === 'up' ? 'switch-enter-up' : 'switch-enter-down');
+  gameSwitchAnimTO = setTimeout(() => {
+    page.classList.remove('switch-enter-down', 'switch-enter-up');
+    gameSwitchAnimTO = null;
+  }, 960);
 }
 
 function selectGame(id) {
+  const prevId = selectedId;
+  const pageEl = $('gamePage');
+  const wasHidden = !pageEl || pageEl.classList.contains('hidden');
+  const isSwitchingGame = prevId !== id || wasHidden;
+  const prevIdx = prevId ? games.findIndex(x => x.id === prevId) : -1;
+  const nextIdx = games.findIndex(x => x.id === id);
+  const switchDir = (prevIdx >= 0 && nextIdx >= 0 && nextIdx < prevIdx) ? 'up' : 'down';
+
   selectedId = id;
   const g = gameById(id); if(!g) return;
   sessionFilterTab = 'overall';
@@ -941,6 +1068,11 @@ function selectGame(id) {
   if (typeof clearInact === 'function') clearInact();
   renderStats(); renderSessionList(); renderDlcSection(); renderHltbSection();
   renderSidebar();
+  if (isSwitchingGame) {
+    const mainEl = $('mainContent');
+    if (mainEl) mainEl.scrollTop = 0;
+    triggerGameSwitchAnimation(switchDir);
+  }
 }
 
 function renderGameHeader() {
@@ -2229,6 +2361,7 @@ function renderHltbSearchResults(results) {
     
     el.appendChild(item);
   });
+  refreshSidebarHoverTooltip();
 }
 
 function renderScanList(procs) {
@@ -2264,6 +2397,7 @@ function renderScanList(procs) {
     
     el.appendChild(item);
   });
+  refreshSidebarHoverTooltip();
 }
 
 // ─── Custom Context Menu ──────────────────────────────────────────────────────

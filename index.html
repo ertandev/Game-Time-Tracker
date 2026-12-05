@@ -39,17 +39,27 @@
   <div class="layout">
 
     <!-- SIDEBAR -->
-    <aside class="sidebar">
-      <div class="sidebar-section-label" data-i18n="my_games">OYUNLARIM</div>
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-section-label" data-i18n="my_games">OYUNLARIM</div>
+        <button type="button" class="sidebar-toggle-btn" id="sidebarToggleBtn" data-tooltip-key="tt_sidebar_collapse" data-tooltip-pos="right" aria-expanded="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+            <line x1="9" y1="3" x2="9" y2="21"></line>
+            <polyline class="sidebar-toggle-chevron" points="15 9 12 12 15 15"></polyline>
+          </svg>
+        </button>
+      </div>
       <div class="sidebar-games" id="sidebarGames">
         <!-- Injected by JS -->
       </div>
       <div class="sidebar-bottom">
-        <button class="btn-add-game" id="addGameBtn" data-tooltip-key="tt_add_game">
+        <button class="btn-add-game" id="addGameBtn" data-tooltip-key="tt_add_game" data-tooltip-pos="right">
           <span class="add-icon">＋</span> <span data-i18n="add_game">Oyun Ekle</span>
         </button>
       </div>
     </aside>
+    <div class="sidebar-resizer" id="sidebarResizer" role="separator" aria-orientation="vertical"></div>
 
     <!-- MAIN -->
     <main class="main" id="mainContent">
@@ -867,6 +877,18 @@
     </div>
   </div>
 
+  <!-- SIDEBAR COLLAPSED GAME HOVER TOOLTIP -->
+  <div class="sidebar-hover-tooltip" id="sidebarHoverTooltip" role="tooltip">
+    <div class="sht-accent"></div>
+    <div class="sht-body">
+      <div class="sht-name" id="shtName"></div>
+      <div class="sht-meta">
+        <span class="sht-time" id="shtTime"></span>
+        <span class="sht-status" id="shtStatus"></span>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST STACK (centered over main content area) -->
   <div class="toast-stack" id="toastStack" aria-live="polite">
     <div class="toast-list" id="toastList"></div>
@@ -878,6 +900,9 @@
       <button type="button" class="undo-toast-btn" id="undoToastBtn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
         <span id="undoToastBtnLabel" data-i18n="undo">Geri Al</span>
+      </button>
+      <button type="button" class="undo-toast-close" id="undoToastClose" data-tooltip-key="session_note_close_btn" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
       <div class="undo-toast-progress"><div class="undo-toast-bar" id="undoToastBar"></div></div>
     </div>

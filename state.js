@@ -26,6 +26,8 @@ let settings = {
   startMinimized: false,
   autoLaunchOnGame: false,
   closeToTray: true,
+  sidebarCollapsed: false,
+  sidebarWidth: 240,
   lang: (typeof navigator !== 'undefined' && navigator.language && navigator.language.startsWith('tr')) ? 'tr' : 'en'
 };
 let selectedId   = null; // currently viewed game id
@@ -337,7 +339,7 @@ async function loadSettings() {
     } catch {}
   }
   if (s) {
-    settings = { afkTimeout: 600, altTabTimeout: 120, minSessionDuration: 60, autoSaveOnClose: true, startMinimized: false, autoLaunchOnGame: false, closeToTray: true, lang: navigator.language.startsWith('tr') ? 'tr' : 'en', ...s };
+    settings = { afkTimeout: 600, altTabTimeout: 120, minSessionDuration: 60, autoSaveOnClose: true, startMinimized: false, autoLaunchOnGame: false, closeToTray: true, sidebarCollapsed: false, sidebarWidth: 240, lang: navigator.language.startsWith('tr') ? 'tr' : 'en', ...s };
   }
   if (isElectron) {
     window.electronAPI.setCloseToTray(settings.closeToTray !== false);
