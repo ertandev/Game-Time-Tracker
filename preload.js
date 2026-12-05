@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   updateTray:    (lbl)=> ipcRenderer.send('tray-update', lbl),
   setLanguage:   (lang)=> ipcRenderer.send('set-language', lang),
   getFileIcon:   (filePath) => ipcRenderer.invoke('get-file-icon', filePath),
+  fetchImageDataUrl: (imageUrl) => ipcRenderer.invoke('fetch-image-data-url', imageUrl),
   findProcessPath:(exeName)  => ipcRenderer.invoke('find-process-path', exeName),
   storeRead:     (key) => ipcRenderer.invoke('store-read', key),
   storeWrite:    (key, data) => ipcRenderer.invoke('store-write', key, data),

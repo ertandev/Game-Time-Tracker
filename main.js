@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, shell, dialog, powerMonitor, session } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, shell, dialog, powerMonitor, session, net } = require('electron');
 const path  = require('path');
 const { exec, execFile, spawn } = require('child_process');
 const { autoUpdater } = require('electron-updater');
@@ -530,7 +530,7 @@ const CONTEXT_TRANSLATIONS = {
     openLocation: '📂 Dosya Konumunu Aç',
     changeIcon: '🎨 Özel Simge Seç...',
     resetIcon: '🔄 Simgeyi Sıfırla',
-    changeColor: '🖌️ Accent Rengini Değiştir',
+    changeColor: '🖌️ Vurgu Rengini Değiştir',
     rename: '✏️ Oyunu Yeniden Adlandır',
     clearSessions: '🗑️ Oturum Geçmişini Temizle',
     deleteGame: '❌ Oyunu Sil'
@@ -660,6 +660,63 @@ ipcMain.handle('get-file-icon', async (_, filePath) => {
     const icon = await app.getFileIcon(filePath, { size: 'normal' });
     return icon.toDataURL();
   } catch (e) {
+    return null;
+  }
+});
+
+ipcMain.handle('fetch-image-data-url', async (_, imageUrl) => {
+  try {
+    if (!imageUrl || typeof imageUrl !== 'string') return null;
+    if (imageUrl.startsWith('data:image/')) return imageUrl;
+
+    let parsed;
+    try {
+      parsed = new URL(imageUrl);
+    } catch {
+      return null;
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+
+    const headers = {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+    };
+    if (parsed.hostname.toLowerCase().endsWith('howlongtobeat.com')) {
+      headers['Referer'] = 'https://howlongtobeat.com/';
+      headers['Origin'] = 'https://howlongtobeat.com';
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    let res;
+    try {
+      const fetchFn = (net && typeof net.fetch === 'function') ? net.fetch.bind(net) : fetch;
+      res = await fetchFn(imageUrl, { headers, signal: controller.signal });
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    if (!res || !res.ok) return null;
+
+    const contentTypeHeader = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    let mimeType = contentTypeHeader;
+    if (!mimeType.startsWith('image/')) {
+      const lowerPath = parsed.pathname.toLowerCase();
+      if (lowerPath.endsWith('.png')) mimeType = 'image/png';
+      else if (lowerPath.endsWith('.webp')) mimeType = 'image/webp';
+      else if (lowerPath.endsWith('.gif')) mimeType = 'image/gif';
+      else if (lowerPath.endsWith('.ico')) mimeType = 'image/x-icon';
+      else if (lowerPath.endsWith('.jpg') || lowerPath.endsWith('.jpeg')) mimeType = 'image/jpeg';
+      else return null;
+    }
+
+    const arrayBuffer = await res.arrayBuffer();
+    if (!arrayBuffer || arrayBuffer.byteLength === 0 || arrayBuffer.byteLength > 10 * 1024 * 1024) {
+      return null;
+    }
+    const base64 = Buffer.from(arrayBuffer).toString('base64');
+    return `data:${mimeType};base64,${base64}`;
+  } catch (e) {
+    console.warn('Failed to fetch image data URL:', e.message);
     return null;
   }
 });

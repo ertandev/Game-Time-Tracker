@@ -294,6 +294,9 @@ async function checkAndFetchIcon(g) {
       if (iconDataUrl) {
         g.icon = iconDataUrl;
         saveGames();
+        if (typeof syncGameCoverColor === 'function') {
+          syncGameCoverColor(g.id);
+        }
         renderSidebar();
         if (selectedId === g.id) {
           renderGameHeader();

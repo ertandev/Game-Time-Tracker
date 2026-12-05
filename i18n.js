@@ -142,7 +142,7 @@ const TRANSLATIONS = {
     menu_open_location: "Dosya Konumunu Aç",
     menu_change_icon: "Özel Simge Seç...",
     menu_reset_icon: "Simgeyi Sıfırla",
-    menu_change_color: "Accent Rengini Değiştir",
+    menu_change_color: "Vurgu Rengini Değiştir",
     menu_rename: "Oyunu Yeniden Adlandır",
     menu_change_exe: "Takip Edilen EXE Değiştir...",
     menu_clear_sessions: "Oturum Geçmişini Temizle",
@@ -263,7 +263,13 @@ const TRANSLATIONS = {
     toast_session_note_saved: "✅ Oturum notu kaydedildi",
     toast_session_note_added: "✅ Oturum notu eklendi",
     toast_session_note_cleared: "🗑 Oturum notu silindi",
-    toast_session_notes_cleared: "🗑 Tüm oturum notları silindi"
+    toast_session_notes_cleared: "🗑 Tüm oturum notları silindi",
+    color_picker_title: "Vurgu Rengi Seç",
+    color_picker_brightness: "Parlaklık",
+    color_picker_presets: "Hızlı Renkler",
+    color_picker_auto_cover: "Kapak Rengi (Otomatik)",
+    color_picker_reset_cover: "Kapak Rengine Dön",
+    color_picker_revert_original: "Orijinal renge dön"
   },
   en: {
     my_games: "MY GAMES",
@@ -527,7 +533,13 @@ const TRANSLATIONS = {
     toast_session_note_saved: "✅ Session note saved",
     toast_session_note_added: "✅ Session note added",
     toast_session_note_cleared: "🗑 Session note deleted",
-    toast_session_notes_cleared: "🗑 All session notes deleted"
+    toast_session_notes_cleared: "🗑 All session notes deleted",
+    color_picker_title: "Choose Accent Color",
+    color_picker_brightness: "Brightness",
+    color_picker_presets: "Quick Colors",
+    color_picker_auto_cover: "Cover Color (Auto)",
+    color_picker_reset_cover: "Reset to Cover Color",
+    color_picker_revert_original: "Revert to original color"
   }
 };
 

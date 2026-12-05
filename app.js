@@ -1291,6 +1291,7 @@ $('addGameConfirm').addEventListener('click', async()=>{
   renderSidebar();
   selectGame(g.id);
   toast(dict.toast_game_added.replace('NAME', name));
+  syncGameCoverColor(g.id);
 
   if (selectedHltbData && isElectron) {
     window.electronAPI.fetchHltbDlcs(selectedHltbData.id).then(async (dlcList) => {
@@ -1490,6 +1491,8 @@ document.addEventListener('keydown', (e) => {
     if ($('confirmOverlay')?.classList.contains('open')) {
       $('confirmOverlay').classList.remove('open');
       confirmCb = null;
+    } else if ($('colorPickerOverlay')?.classList.contains('open')) {
+      window.cancelColorPickerModal?.();
     } else if ($('sessionNoteOverlay')?.classList.contains('open')) {
       closeSessionNoteModal();
     } else if ($('promptOverlay')?.classList.contains('open')) {
@@ -1849,10 +1852,63 @@ const TOAST_EMOJI_MAP = [
   [/^🎮\s*/, 'gameStart']
 ];
 
-let toastTO=null;
+const TOAST_DURATION_MS = 3000;
+const MAX_ACTIVE_TOASTS = 4;
+let undoHideTO = null;
+
+function captureToastRects() {
+  const rects = new Map();
+  const list = $('toastList');
+  if (!list) return rects;
+  list.querySelectorAll('.toast:not(.leaving)').forEach(el => {
+    rects.set(el, el.getBoundingClientRect().top);
+  });
+  return rects;
+}
+
+function animateToastListShift(beforeRects) {
+  if (!beforeRects || beforeRects.size === 0) return;
+  const shifted = [];
+  beforeRects.forEach((prevTop, item) => {
+    if (!item.isConnected) return;
+    const newTop = item.getBoundingClientRect().top;
+    const dy = prevTop - newTop;
+    if (Math.abs(dy) > 0.5) {
+      item.style.transition = 'none';
+      item.style.transform = `translateY(${dy}px)`;
+      shifted.push(item);
+    }
+  });
+  if (!shifted.length) return;
+  void shifted[0].offsetHeight;
+  requestAnimationFrame(() => {
+    shifted.forEach(item => {
+      if (!item.isConnected) return;
+      item.style.transition = '';
+      item.style.transform = '';
+    });
+  });
+}
+
+function dismissToastItem(item) {
+  if (!item || item.dataset.leaving === '1') return;
+  item.dataset.leaving = '1';
+  if (item._dismissTimer) {
+    clearTimeout(item._dismissTimer);
+    item._dismissTimer = null;
+  }
+  item.classList.remove('show', 'bump');
+  item.classList.add('leaving');
+  setTimeout(() => {
+    const beforeRects = captureToastRects();
+    if (item.parentNode) item.parentNode.removeChild(item);
+    animateToastListShift(beforeRects);
+  }, 220);
+}
+
 function toast(msg, iconType) {
-  const el = $('toast');
-  if (!el) return;
+  const list = $('toastList');
+  if (!list) return;
   let cleanMsg = String(msg || '');
   let resolvedType = iconType || null;
   for (const [pattern, mappedType] of TOAST_EMOJI_MAP) {
@@ -1862,20 +1918,42 @@ function toast(msg, iconType) {
       break;
     }
   }
-  el.textContent = '';
+  const typeKey = resolvedType || '';
+  const active = Array.from(list.querySelectorAll('.toast:not(.leaving)'));
+  const lastActive = active[active.length - 1];
+  if (lastActive && lastActive.dataset.msg === cleanMsg && lastActive.dataset.type === typeKey) {
+    if (lastActive._dismissTimer) clearTimeout(lastActive._dismissTimer);
+    lastActive._dismissTimer = setTimeout(() => dismissToastItem(lastActive), TOAST_DURATION_MS);
+    lastActive.classList.remove('bump');
+    void lastActive.offsetWidth;
+    lastActive.classList.add('bump');
+    return;
+  }
+
+  if (active.length >= MAX_ACTIVE_TOASTS) {
+    dismissToastItem(active[0]);
+  }
+
+  const beforeRects = captureToastRects();
+  const item = document.createElement('div');
+  item.className = 'toast';
+  item.dataset.msg = cleanMsg;
+  item.dataset.type = typeKey;
   if (resolvedType && TOAST_SVGS[resolvedType]) {
     const iconSpan = document.createElement('span');
     iconSpan.className = `toast-icon is-${resolvedType}`;
     iconSpan.innerHTML = TOAST_SVGS[resolvedType];
-    el.appendChild(iconSpan);
+    item.appendChild(iconSpan);
   }
   const textSpan = document.createElement('span');
+  textSpan.className = 'toast-text';
   textSpan.textContent = cleanMsg;
-  el.appendChild(textSpan);
+  item.appendChild(textSpan);
 
-  el.classList.add('show');
-  clearTimeout(toastTO);
-  toastTO = setTimeout(() => el.classList.remove('show'), 3000);
+  list.appendChild(item);
+  animateToastListShift(beforeRects);
+  requestAnimationFrame(() => item.classList.add('show'));
+  item._dismissTimer = setTimeout(() => dismissToastItem(item), TOAST_DURATION_MS);
 }
 
 // ─── Undo (Geri Al) ───────────────────────────────────────────────────────────
@@ -1890,11 +1968,19 @@ function snapshotGames() {
 }
 
 function hideUndoToast() {
+  clearTimeout(undoHideTO);
   const el = $('undoToast');
   if (el) el.classList.remove('show');
   document.body.classList.remove('has-undo-toast');
   const bar = $('undoToastBar');
   if (bar) bar.classList.remove('running');
+  undoHideTO = setTimeout(() => {
+    if (el && !el.classList.contains('show') && el.style.display !== 'none') {
+      const beforeRects = captureToastRects();
+      el.style.display = 'none';
+      animateToastListShift(beforeRects);
+    }
+  }, 260);
 }
 
 function dismissUndo() {
@@ -1913,16 +1999,21 @@ function showUndoToast(msg, snapshot, opts = {}) {
   if (!el || !snapshot) { toast(msg); return; }
 
   if (undoEntry) clearTimeout(undoEntry.timer);
-
-  // Hide any regular toast so both don't stack with the same message
-  const plain = $('toast');
-  if (plain) { plain.classList.remove('show'); clearTimeout(toastTO); }
+  clearTimeout(undoHideTO);
 
   let cleanMsg = String(msg || '');
   for (const [pattern] of TOAST_EMOJI_MAP) {
     if (pattern.test(cleanMsg)) { cleanMsg = cleanMsg.replace(pattern, ''); break; }
   }
   $('undoToastMsg').textContent = cleanMsg;
+
+  // Only dismiss an identical regular toast so other active toasts stay stacked above
+  const list = $('toastList');
+  if (list) {
+    list.querySelectorAll('.toast:not(.leaving)').forEach(t => {
+      if (t.dataset.msg === cleanMsg) dismissToastItem(t);
+    });
+  }
 
   const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
   const lbl = $('undoToastBtnLabel');
@@ -1937,8 +2028,12 @@ function showUndoToast(msg, snapshot, opts = {}) {
     bar.classList.add('running');
   }
 
+  const beforeRects = captureToastRects();
+  el.style.display = 'inline-flex';
+  void el.offsetWidth;
   el.classList.add('show');
   document.body.classList.add('has-undo-toast');
+  animateToastListShift(beforeRects);
 
   undoEntry = {
     snapshot,
@@ -2034,6 +2129,7 @@ $('hltbUnlinkBtn').addEventListener('click', () => {
       renderHltbSection();
       renderSidebar();
       renderGameHeader();
+      if (!activeDlc) syncGameCoverColor(selectedId, { resetIfNoCover: true });
       showUndoToast(dict.toast_hltb_unlinked, undoSnap);
     }
   );
@@ -2218,6 +2314,8 @@ async function init() {
       selectGame(lastPlayedGame ? lastPlayedGame.id : games[0].id);
     }
   }
+
+  syncMissingCoverColors();
 
   // Auto Updater event binding & click listener
   if (isElectron) {

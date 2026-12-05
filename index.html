@@ -728,6 +728,83 @@
     </div>
   </div>
 
+  <!-- ===== ACCENT COLOR WHEEL PICKER MODAL ===== -->
+  <div class="overlay color-picker-overlay" id="colorPickerOverlay">
+    <div class="modal-box modal-dialog-box color-picker-box" id="colorPickerBox">
+      <div class="dialog-glow-ambient"></div>
+      <div class="dialog-accent-bar"></div>
+      <div class="color-picker-header" id="colorPickerHeader">
+        <div class="color-picker-header-left">
+          <div class="color-picker-icon-badge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
+              <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
+              <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle>
+              <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
+              <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path>
+            </svg>
+          </div>
+          <div class="color-picker-title-wrap">
+            <h3 class="color-picker-title" data-i18n="color_picker_title">Vurgu Rengi Seç</h3>
+            <div class="color-picker-game-name" id="colorPickerGameName"></div>
+          </div>
+        </div>
+        <button type="button" class="modal-close color-picker-close" id="colorPickerClose" data-i18n-title="cancel">✕</button>
+      </div>
+
+      <div class="color-wheel-stage">
+        <canvas id="colorWheelCanvas" class="color-wheel-canvas" width="216" height="216"></canvas>
+      </div>
+
+      <div class="color-slider-section">
+        <div class="color-slider-label-row">
+          <span class="color-slider-label" data-i18n="color_picker_brightness">Parlaklık</span>
+          <span class="color-slider-val" id="colorBrightnessVal">100%</span>
+        </div>
+        <div class="color-brightness-track" id="colorBrightnessTrack">
+          <div class="color-brightness-thumb" id="colorBrightnessThumb"></div>
+        </div>
+      </div>
+
+      <div class="color-readout-row">
+        <div class="color-readout-top">
+          <div class="color-swatch-split">
+            <button type="button" class="color-swatch-half swatch-original" id="colorSwatchOriginal" data-tooltip-key="color_picker_revert_original"></button>
+            <div class="color-swatch-half swatch-live" id="colorSwatchLive"></div>
+          </div>
+          <div class="color-hex-group">
+            <span class="color-input-tag">HEX</span>
+            <input type="text" id="colorHexInput" class="color-hex-input" maxlength="7" spellcheck="false" autocomplete="off" />
+          </div>
+        </div>
+        <div class="color-rgb-group">
+          <label class="color-rgb-field"><span>R</span><input type="number" id="colorInputR" min="0" max="255" /></label>
+          <label class="color-rgb-field"><span>G</span><input type="number" id="colorInputG" min="0" max="255" /></label>
+          <label class="color-rgb-field"><span>B</span><input type="number" id="colorInputB" min="0" max="255" /></label>
+        </div>
+      </div>
+
+      <div class="color-presets-section">
+        <div class="color-presets-label" data-i18n="color_picker_presets">Hızlı Renkler</div>
+        <div class="color-presets-row" id="colorPickerSwatches"></div>
+      </div>
+
+      <button type="button" class="color-auto-reset-btn" id="colorPickerAutoBtn" data-tooltip-key="color_picker_auto_cover">
+        <span class="color-auto-reset-dot" id="colorPickerAutoDot"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+          <path d="M3 3v5h5"></path>
+        </svg>
+        <span class="color-auto-reset-label" data-i18n="color_picker_reset_cover">Kapak Rengine Dön</span>
+      </button>
+
+      <div class="dialog-actions modal-actions color-picker-actions">
+        <button type="button" class="dialog-btn dialog-btn-cancel btn-modal-cancel" id="colorPickerCancel" data-i18n="cancel">Vazgeç</button>
+        <button type="button" class="dialog-btn dialog-btn-confirm btn-modal-confirm" id="colorPickerSave" data-i18n="save">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ===== GENERIC PROMPT MODAL ===== -->
   <div class="overlay modal-dialog-overlay" id="promptOverlay">
     <div class="modal-box modal-dialog-box prompt-dialog-box" id="promptModalBox">
@@ -790,20 +867,20 @@
     </div>
   </div>
 
-  <!-- TOAST -->
-  <div class="toast" id="toast"></div>
-
-  <!-- UNDO TOAST (Geri Al) -->
-  <div class="undo-toast" id="undoToast" role="status" aria-live="polite">
-    <span class="undo-toast-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-    </span>
-    <span class="undo-toast-msg" id="undoToastMsg"></span>
-    <button type="button" class="undo-toast-btn" id="undoToastBtn">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
-      <span id="undoToastBtnLabel" data-i18n="undo">Geri Al</span>
-    </button>
-    <div class="undo-toast-progress"><div class="undo-toast-bar" id="undoToastBar"></div></div>
+  <!-- TOAST STACK (centered over main content area) -->
+  <div class="toast-stack" id="toastStack" aria-live="polite">
+    <div class="toast-list" id="toastList"></div>
+    <div class="undo-toast" id="undoToast" role="status">
+      <span class="undo-toast-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+      </span>
+      <span class="undo-toast-msg" id="undoToastMsg"></span>
+      <button type="button" class="undo-toast-btn" id="undoToastBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+        <span id="undoToastBtnLabel" data-i18n="undo">Geri Al</span>
+      </button>
+      <div class="undo-toast-progress"><div class="undo-toast-bar" id="undoToastBar"></div></div>
+    </div>
   </div>
 
   <!-- CUSTOM CONTEXT MENU -->
@@ -851,7 +928,7 @@
           <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10zM12 6v12M6 12h12"></path>
         </svg>
       </div>
-      <span class="menu-label" data-i18n="menu_change_color">Accent Rengini Değiştir</span>
+      <span class="menu-label" data-i18n="menu_change_color">Vurgu Rengini Değiştir</span>
     </div>
     <div class="context-menu-separator"></div>
     <div class="context-menu-item" data-action="rename">

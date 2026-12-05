@@ -192,6 +192,153 @@ function attachImageWithRetry(imgEl, fallbackFn, maxRetries = 2) {
   };
 }
 
+// ─── Cover-based accent color ───────────────────────────────────────────────────
+const coverColorCache = new Map();
+const pendingCoverColorSyncs = new Map();
+
+async function extractCoverAccentColor(imageUrl) {
+  if (!imageUrl) return null;
+  const isHttp = imageUrl.startsWith('http');
+  if (isHttp && coverColorCache.has(imageUrl)) return coverColorCache.get(imageUrl);
+
+  let loadSrc = imageUrl;
+  let useCors = false;
+  if (!imageUrl.startsWith('data:')) {
+    if (isElectron && window.electronAPI && window.electronAPI.fetchImageDataUrl) {
+      loadSrc = await window.electronAPI.fetchImageDataUrl(imageUrl);
+      if (!loadSrc) return null;
+    } else {
+      useCors = true;
+    }
+  }
+
+  const img = await new Promise(resolve => {
+    const im = new Image();
+    const timer = setTimeout(() => resolve(null), 10000);
+    if (useCors) im.crossOrigin = 'anonymous';
+    im.onload = () => { clearTimeout(timer); resolve(im); };
+    im.onerror = () => { clearTimeout(timer); resolve(null); };
+    im.src = loadSrc;
+  });
+  if (!img) return null;
+
+  let result = null;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 48;
+    canvas.height = 48;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingEnabled = true;
+    ctx.clearRect(0, 0, 48, 48);
+    ctx.drawImage(img, 0, 0, 48, 48);
+    const data = ctx.getImageData(0, 0, 48, 48).data;
+    result = extractAccentColorFromPixels(data, 48, 48);
+  } catch (e) {
+    console.warn('Cover color extraction failed:', e);
+    return null;
+  }
+  if (result && isHttp) coverColorCache.set(imageUrl, result);
+  return result;
+}
+
+function applyColorValueToUI(gameId, color) {
+  if (!gameId || !color) return;
+  const contrast = getContrastTextColor(color);
+  const escapedId = (typeof CSS !== 'undefined' && CSS.escape) ? CSS.escape(gameId) : gameId;
+  const sidebarItem = document.querySelector(`.sg-item[data-gid="${escapedId}"]`);
+  if (sidebarItem) {
+    sidebarItem.style.setProperty('--game-color', color);
+    sidebarItem.style.setProperty('--game-color-contrast', contrast);
+  }
+  if (selectedId === gameId) {
+    document.documentElement.style.setProperty('--game-color', color);
+    document.documentElement.style.setProperty('--game-color-contrast', contrast);
+    const av = $('gameAvatar');
+    if (av) {
+      av.style.background = color;
+      av.style.boxShadow = `0 0 16px color-mix(in srgb, ${color} 45%, transparent)`;
+    }
+  }
+}
+
+function applyGameColorToUI(g) {
+  if (!g) return;
+  applyColorValueToUI(g.id, g.color);
+}
+
+async function syncGameCoverColor(gameId, options = {}) {
+  const g = gameById(gameId);
+  if (!g) return false;
+  const coverUrl = getGameIconUrl(g);
+  if (!coverUrl) {
+    if (options.resetIfNoCover) {
+      delete g.coverColor;
+      delete g.coverColorSource;
+      if (!g.isCustomColor) {
+        g.color = gameColor(Math.max(0, games.indexOf(g)));
+        applyGameColorToUI(g);
+      }
+      if (!options.deferSave) await saveGames();
+    }
+    return false;
+  }
+  if (!options.force && g.coverColorSource === coverUrl && g.coverColor) {
+    if (!g.isCustomColor && g.color !== g.coverColor) {
+      g.color = g.coverColor;
+      applyGameColorToUI(g);
+      if (!options.deferSave) await saveGames();
+      return true;
+    }
+    return false;
+  }
+  const key = `${gameId}|${coverUrl}`;
+  let promise = pendingCoverColorSyncs.get(key);
+  if (!promise) {
+    promise = extractCoverAccentColor(coverUrl).finally(() => pendingCoverColorSyncs.delete(key));
+    pendingCoverColorSyncs.set(key, promise);
+  }
+  const extracted = await promise;
+  const latestGame = gameById(gameId);
+  if (!latestGame || getGameIconUrl(latestGame) !== coverUrl) return false;
+  if (!extracted) return false;
+  latestGame.coverColor = extracted;
+  latestGame.coverColorSource = coverUrl;
+  if (!latestGame.isCustomColor) {
+    latestGame.color = extracted;
+    applyGameColorToUI(latestGame);
+  }
+  if (!options.deferSave) await saveGames();
+  return true;
+}
+
+async function syncMissingCoverColors() {
+  const queue = games.filter(g => {
+    const url = getGameIconUrl(g);
+    return url && (g.coverColorSource !== url || !g.coverColor);
+  });
+  if (!queue.length) return;
+  const selIdx = queue.findIndex(g => g.id === selectedId);
+  if (selIdx > 0) queue.unshift(queue.splice(selIdx, 1)[0]);
+  const ids = queue.map(g => g.id);
+  let first = null;
+  if (selIdx >= 0) first = ids.shift();
+  if (first) await syncGameCoverColor(first, { deferSave: false });
+  let updated = false;
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < ids.length) {
+      const id = ids[cursor++];
+      try {
+        if (await syncGameCoverColor(id, { deferSave: true })) updated = true;
+      } catch (e) {
+        console.warn('Cover color sync failed:', e);
+      }
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  if (updated) await saveGames();
+}
+
 // ─── Drag-and-Drop Manager (Smooth Spring-Physics) ──────────────────────────────
 const DragManager = (() => {
   let isDragging = false;
@@ -705,6 +852,7 @@ function renderSidebar() {
     item.className = `sg-item${selectedId===g.id?' active':''}`;
     item.dataset.gid = g.id;
     item.style.setProperty('--game-color', g.color);
+    item.style.setProperty('--game-color-contrast', getContrastTextColor(g.color));
     
     // Custom drag-and-drop via DragManager (replaces HTML5 drag API)
     item.addEventListener('mousedown', (e) => {
@@ -786,6 +934,7 @@ function selectGame(id) {
   if (selectDlcBtn) selectDlcBtn.classList.remove('hidden');
 
   document.documentElement.style.setProperty('--game-color',g.color);
+  document.documentElement.style.setProperty('--game-color-contrast', getContrastTextColor(g.color));
   $('welcomeScreen').classList.add('hidden');
   $('gamePage').classList.remove('hidden');
   renderGameHeader(); renderTimer(); renderControls(); renderStatusPill();
@@ -810,7 +959,9 @@ function renderGameHeader() {
     av.textContent = initials(g.name);
   }
   av.style.background = g.color;
-  av.style.boxShadow  = `0 0 16px ${g.color}66`;
+  av.style.boxShadow  = `0 0 16px color-mix(in srgb, ${g.color} 45%, transparent)`;
+  document.documentElement.style.setProperty('--game-color', g.color);
+  document.documentElement.style.setProperty('--game-color-contrast', getContrastTextColor(g.color));
   $('gameNameTitle').textContent = g.name;
   $('gameExeBadge').textContent  = g.exe || dict.exe_not_assigned;
   $('gameExeBadge').classList.toggle('has-exe', Boolean(g.exe));
@@ -2066,6 +2217,7 @@ function renderHltbSearchResults(results) {
         }
       }
 
+      if (!activeDlc) syncGameCoverColor(selectedId);
       await new Promise(r => setTimeout(r, 220));
       closeHltbModal();
       renderHltbSection();
@@ -2283,6 +2435,7 @@ async function handleChangeIcon(g) {
     if (selectedId === g.id) {
       renderGameHeader();
     }
+    syncGameCoverColor(g.id);
     toast(settings.lang === 'tr' ? 'Simge güncellendi' : 'Icon updated');
   }
 }
@@ -2376,16 +2529,489 @@ async function handleResetIcon(g) {
     renderSessionList();
   }
   
+  syncGameCoverColor(g.id, { resetIfNoCover: true });
   toast(settings.lang === 'tr' ? 'Simge orijinal sistem simgesine sıfırlandı' : 'Icon reset to system icon');
 }
 
-async function handleChangeColor(g) {
-  await changeGameColor(g.id);
-  renderSidebar();
-  if (selectedId === g.id) {
-    renderGameHeader();
-    document.documentElement.style.setProperty('--game-color', g.color);
+const COLOR_WHEEL_SIZE = 216;
+const COLOR_WHEEL_CENTER = 108;
+const COLOR_WHEEL_RADIUS = 98;
+
+let wheelBaseCanvas = null;
+let wheelBaseDpr = 0;
+let colorPickerEventsBound = false;
+let colorPickerGameId = null;
+let colorPickerOriginalColor = '';
+let colorPickerOriginalIsCustom = false;
+let colorPickerUsingCoverAuto = false;
+let colorPickerDragOffset = { x: 0, y: 0 };
+let pickerHsv = { h: 162, s: 1, v: 1 };
+
+function buildWheelBaseCanvas(dpr) {
+  if (wheelBaseCanvas && wheelBaseDpr === dpr) return wheelBaseCanvas;
+  const physSize = Math.round(COLOR_WHEEL_SIZE * dpr);
+  const off = document.createElement('canvas');
+  off.width = physSize;
+  off.height = physSize;
+  const ctx = off.getContext('2d');
+  const imgData = ctx.createImageData(physSize, physSize);
+  const data = imgData.data;
+
+  for (let py = 0; py < physSize; py++) {
+    const ly = py / dpr - COLOR_WHEEL_CENTER;
+    for (let px = 0; px < physSize; px++) {
+      const lx = px / dpr - COLOR_WHEEL_CENTER;
+      const dist = Math.hypot(lx, ly);
+      if (dist > COLOR_WHEEL_RADIUS + 0.75) continue;
+      const sat = Math.min(1, dist / COLOR_WHEEL_RADIUS);
+      let deg = (Math.atan2(ly, lx) * 180) / Math.PI;
+      if (deg < 0) deg += 360;
+      const { r, g, b } = hsvToRgb(deg, sat, 1);
+      const alpha = dist <= COLOR_WHEEL_RADIUS - 0.5
+        ? 255
+        : Math.max(0, Math.round((COLOR_WHEEL_RADIUS + 0.5 - dist) * 255));
+      const idx = (py * physSize + px) * 4;
+      data[idx] = r;
+      data[idx + 1] = g;
+      data[idx + 2] = b;
+      data[idx + 3] = alpha;
+    }
   }
+  ctx.putImageData(imgData, 0, 0);
+  wheelBaseCanvas = off;
+  wheelBaseDpr = dpr;
+  return off;
+}
+
+function renderColorWheel() {
+  const canvas = $('colorWheelCanvas');
+  if (!canvas) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const physSize = Math.round(COLOR_WHEEL_SIZE * dpr);
+  if (canvas.width !== physSize || canvas.height !== physSize) {
+    canvas.width = physSize;
+    canvas.height = physSize;
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, physSize, physSize);
+
+  const base = buildWheelBaseCanvas(dpr);
+  ctx.drawImage(base, 0, 0);
+
+  if (pickerHsv.v < 1) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = `rgba(0, 0, 0, ${1 - pickerHsv.v})`;
+    ctx.fillRect(0, 0, physSize, physSize);
+    ctx.restore();
+  }
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.beginPath();
+  ctx.arc(COLOR_WHEEL_CENTER, COLOR_WHEEL_CENTER, COLOR_WHEEL_RADIUS, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.lineWidth = 1.25;
+  ctx.stroke();
+
+  const rad = (pickerHsv.h * Math.PI) / 180;
+  const rx = COLOR_WHEEL_CENTER + Math.cos(rad) * pickerHsv.s * COLOR_WHEEL_RADIUS;
+  const ry = COLOR_WHEEL_CENTER + Math.sin(rad) * pickerHsv.s * COLOR_WHEEL_RADIUS;
+  const { r, g, b } = hsvToRgb(pickerHsv.h, pickerHsv.s, pickerHsv.v);
+  const hex = rgbToHex(r, g, b);
+
+  ctx.beginPath();
+  ctx.arc(rx, ry, 7.5, 0, Math.PI * 2);
+  ctx.fillStyle = hex;
+  ctx.fill();
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.65)';
+  ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+function syncColorPickerUI(skipField = null) {
+  const { r, g, b } = hsvToRgb(pickerHsv.h, pickerHsv.s, pickerHsv.v);
+  const hex = rgbToHex(r, g, b);
+  const fullRgb = hsvToRgb(pickerHsv.h, pickerHsv.s, 1);
+  const fullHex = rgbToHex(fullRgb.r, fullRgb.g, fullRgb.b);
+
+  const track = $('colorBrightnessTrack');
+  if (track) {
+    track.style.background = `linear-gradient(90deg, #000000 0%, ${fullHex} 100%)`;
+  }
+  const thumb = $('colorBrightnessThumb');
+  if (thumb) {
+    thumb.style.left = `${(pickerHsv.v * 100).toFixed(2)}%`;
+    thumb.style.background = hex;
+  }
+  const valEl = $('colorBrightnessVal');
+  if (valEl) {
+    valEl.textContent = `${Math.round(pickerHsv.v * 100)}%`;
+  }
+
+  const liveSwatch = $('colorSwatchLive');
+  if (liveSwatch) liveSwatch.style.background = hex;
+
+  const box = $('colorPickerBox');
+  if (box) {
+    box.style.setProperty('--picker-color', hex);
+    box.style.setProperty('--picker-contrast', getContrastTextColor(hex));
+  }
+
+  if (skipField !== 'hex') {
+    const hexInput = $('colorHexInput');
+    if (hexInput) hexInput.value = hex.toUpperCase();
+  }
+  if (skipField !== 'rgb') {
+    if ($('colorInputR')) $('colorInputR').value = r;
+    if ($('colorInputG')) $('colorInputG').value = g;
+    if ($('colorInputB')) $('colorInputB').value = b;
+  }
+
+  const swatchesEl = $('colorPickerSwatches');
+  if (swatchesEl) {
+    swatchesEl.querySelectorAll('.color-preset-dot').forEach(btn => {
+      const presetRgb = parseCssColorToRgb(btn.dataset.presetColor);
+      const presetHex = presetRgb ? rgbToHex(presetRgb.r, presetRgb.g, presetRgb.b) : null;
+      btn.classList.toggle('is-active', Boolean(!colorPickerUsingCoverAuto && presetHex && presetHex === hex));
+    });
+  }
+
+  const autoBtn = $('colorPickerAutoBtn');
+  if (autoBtn) {
+    const curGame = colorPickerGameId ? gameById(colorPickerGameId) : null;
+    const coverRgb = curGame?.coverColor ? parseCssColorToRgb(curGame.coverColor) : null;
+    const coverHex = coverRgb ? rgbToHex(coverRgb.r, coverRgb.g, coverRgb.b) : null;
+    autoBtn.classList.toggle('is-active', Boolean(colorPickerUsingCoverAuto || (coverHex && coverHex === hex)));
+  }
+
+  renderColorWheel();
+  if (colorPickerGameId) {
+    applyColorValueToUI(colorPickerGameId, hex);
+  }
+}
+
+function updateWheelFromPointer(e) {
+  const canvas = $('colorWheelCanvas');
+  if (!canvas) return;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const lx = (e.clientX - rect.left) * (COLOR_WHEEL_SIZE / rect.width) - COLOR_WHEEL_CENTER;
+  const ly = (e.clientY - rect.top) * (COLOR_WHEEL_SIZE / rect.height) - COLOR_WHEEL_CENTER;
+  const dist = Math.hypot(lx, ly);
+  pickerHsv.s = Math.min(1, dist / COLOR_WHEEL_RADIUS);
+  if (dist > 0.0001) {
+    let deg = (Math.atan2(ly, lx) * 180) / Math.PI;
+    if (deg < 0) deg += 360;
+    pickerHsv.h = deg;
+  }
+  colorPickerUsingCoverAuto = false;
+  syncColorPickerUI();
+}
+
+function updateBrightnessFromPointer(e) {
+  const track = $('colorBrightnessTrack');
+  if (!track) return;
+  const rect = track.getBoundingClientRect();
+  if (!rect.width) return;
+  pickerHsv.v = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  colorPickerUsingCoverAuto = false;
+  syncColorPickerUI();
+}
+
+function updateColorPickerAutoBtn(g) {
+  const btn = $('colorPickerAutoBtn');
+  if (!btn) return;
+  const coverUrl = g ? getGameIconUrl(g) : null;
+  if (!g || (!g.coverColor && !coverUrl)) {
+    btn.style.display = 'none';
+    return;
+  }
+  btn.style.display = 'flex';
+  if (g.coverColor) {
+    btn.style.setProperty('--auto-cover-color', g.coverColor);
+  } else {
+    btn.style.removeProperty('--auto-cover-color');
+  }
+}
+
+function renderColorPickerSwatches(g) {
+  const container = $('colorPickerSwatches');
+  if (!container) return;
+  container.textContent = '';
+
+  PALETTE.forEach(pColor => {
+    const dot = document.createElement('button');
+    dot.type = 'button';
+    dot.className = 'color-preset-dot';
+    dot.dataset.presetColor = pColor;
+    dot.style.background = pColor;
+    dot.addEventListener('click', () => {
+      const rgb = parseCssColorToRgb(pColor);
+      if (!rgb) return;
+      pickerHsv = rgbToHsv(rgb.r, rgb.g, rgb.b);
+      colorPickerUsingCoverAuto = false;
+      syncColorPickerUI();
+    });
+    container.appendChild(dot);
+  });
+}
+
+async function saveColorPickerModal() {
+  if (!colorPickerGameId) return;
+  const targetId = colorPickerGameId;
+  const g = gameById(targetId);
+  const { r, g: gr, b } = hsvToRgb(pickerHsv.h, pickerHsv.s, pickerHsv.v);
+  const currentHex = rgbToHex(r, gr, b);
+  const useCoverAuto = !!(colorPickerUsingCoverAuto && g && g.coverColor);
+  const finalColor = useCoverAuto ? g.coverColor : currentHex;
+
+  colorPickerGameId = null;
+  $('colorPickerOverlay')?.classList.remove('open');
+  await setGameColor(targetId, finalColor, !useCoverAuto);
+  applyColorValueToUI(targetId, finalColor);
+}
+
+function cancelColorPickerModal() {
+  if (!colorPickerGameId) return;
+  const targetId = colorPickerGameId;
+  const origColor = colorPickerOriginalColor;
+  colorPickerGameId = null;
+  $('colorPickerOverlay')?.classList.remove('open');
+  applyColorValueToUI(targetId, origColor);
+}
+
+function bindColorPickerEvents() {
+  if (colorPickerEventsBound) return;
+  colorPickerEventsBound = true;
+
+  const canvas = $('colorWheelCanvas');
+  if (canvas) {
+    let draggingWheel = false;
+    canvas.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      draggingWheel = true;
+      canvas.setPointerCapture(e.pointerId);
+      updateWheelFromPointer(e);
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (draggingWheel) updateWheelFromPointer(e);
+    });
+    const stopWheel = e => {
+      if (!draggingWheel) return;
+      draggingWheel = false;
+      try { canvas.releasePointerCapture(e.pointerId); } catch {}
+    };
+    canvas.addEventListener('pointerup', stopWheel);
+    canvas.addEventListener('pointercancel', stopWheel);
+  }
+
+  const track = $('colorBrightnessTrack');
+  if (track) {
+    let draggingBright = false;
+    track.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      draggingBright = true;
+      track.setPointerCapture(e.pointerId);
+      updateBrightnessFromPointer(e);
+    });
+    track.addEventListener('pointermove', e => {
+      if (draggingBright) updateBrightnessFromPointer(e);
+    });
+    const stopBright = e => {
+      if (!draggingBright) return;
+      draggingBright = false;
+      try { track.releasePointerCapture(e.pointerId); } catch {}
+    };
+    track.addEventListener('pointerup', stopBright);
+    track.addEventListener('pointercancel', stopBright);
+  }
+
+  const hexInput = $('colorHexInput');
+  if (hexInput) {
+    hexInput.addEventListener('input', () => {
+      const raw = hexInput.value.trim();
+      const norm = raw.startsWith('#') ? raw : '#' + raw;
+      if (/^#[0-9a-f]{6}$/i.test(norm)) {
+        const rgb = parseCssColorToRgb(norm);
+        if (rgb) {
+          pickerHsv = rgbToHsv(rgb.r, rgb.g, rgb.b);
+          colorPickerUsingCoverAuto = false;
+          syncColorPickerUI('hex');
+        }
+      }
+    });
+    const normalizeHex = () => {
+      const raw = hexInput.value.trim();
+      const norm = raw.startsWith('#') ? raw : '#' + raw;
+      const rgb = parseCssColorToRgb(norm);
+      if (rgb) {
+        pickerHsv = rgbToHsv(rgb.r, rgb.g, rgb.b);
+        colorPickerUsingCoverAuto = false;
+      }
+      syncColorPickerUI();
+    };
+    hexInput.addEventListener('change', normalizeHex);
+    hexInput.addEventListener('blur', normalizeHex);
+    hexInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        normalizeHex();
+        saveColorPickerModal();
+      }
+    });
+  }
+
+  const rgbInputs = [
+    { el: $('colorInputR'), key: 'r' },
+    { el: $('colorInputG'), key: 'g' },
+    { el: $('colorInputB'), key: 'b' }
+  ];
+  rgbInputs.forEach(({ el }) => {
+    if (!el) return;
+    const applyRgb = (skipRgb) => {
+      const clamp = v => Math.max(0, Math.min(255, Math.round(Number(v) || 0)));
+      const r = clamp($('colorInputR')?.value);
+      const g = clamp($('colorInputG')?.value);
+      const b = clamp($('colorInputB')?.value);
+      pickerHsv = rgbToHsv(r, g, b);
+      colorPickerUsingCoverAuto = false;
+      syncColorPickerUI(skipRgb ? 'rgb' : null);
+    };
+    el.addEventListener('input', () => applyRgb(true));
+    el.addEventListener('blur', () => applyRgb(false));
+    el.addEventListener('wheel', e => {
+      e.preventDefault();
+      const step = e.shiftKey ? 10 : 1;
+      const cur = Math.max(0, Math.min(255, parseInt(el.value || '0', 10) || 0));
+      el.value = Math.max(0, Math.min(255, cur + (e.deltaY < 0 ? step : -step)));
+      applyRgb(true);
+    }, { passive: false });
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        applyRgb(false);
+        saveColorPickerModal();
+      }
+    });
+  });
+
+  $('colorSwatchOriginal')?.addEventListener('click', () => {
+    const rgb = parseCssColorToRgb(colorPickerOriginalColor);
+    if (!rgb) return;
+    pickerHsv = rgbToHsv(rgb.r, rgb.g, rgb.b);
+    colorPickerUsingCoverAuto = !colorPickerOriginalIsCustom;
+    syncColorPickerUI();
+  });
+
+  const header = $('colorPickerHeader');
+  const box = $('colorPickerBox');
+  if (header && box) {
+    let draggingBox = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let baseOffsetX = 0;
+    let baseOffsetY = 0;
+    header.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.target.closest('button')) return;
+      draggingBox = true;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      baseOffsetX = colorPickerDragOffset.x;
+      baseOffsetY = colorPickerDragOffset.y;
+      header.setPointerCapture(e.pointerId);
+    });
+    header.addEventListener('pointermove', e => {
+      if (!draggingBox) return;
+      colorPickerDragOffset = {
+        x: baseOffsetX + (e.clientX - dragStartX),
+        y: baseOffsetY + (e.clientY - dragStartY)
+      };
+      box.style.transform = `translate(${colorPickerDragOffset.x}px, ${colorPickerDragOffset.y}px)`;
+    });
+    const stopBox = e => {
+      if (!draggingBox) return;
+      draggingBox = false;
+      try { header.releasePointerCapture(e.pointerId); } catch {}
+    };
+    header.addEventListener('pointerup', stopBox);
+    header.addEventListener('pointercancel', stopBox);
+  }
+
+  $('colorPickerAutoBtn')?.addEventListener('click', async () => {
+    const btn = $('colorPickerAutoBtn');
+    const g = colorPickerGameId ? gameById(colorPickerGameId) : null;
+    if (!g) return;
+    let autoColor = g.coverColor;
+    if (!autoColor) {
+      const coverUrl = getGameIconUrl(g);
+      if (!coverUrl) return;
+      if (btn) btn.disabled = true;
+      try {
+        autoColor = await extractCoverAccentColor(coverUrl);
+        if (autoColor) {
+          g.coverColor = autoColor;
+          g.coverColorSource = coverUrl;
+          updateColorPickerAutoBtn(g);
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+    if (!autoColor || colorPickerGameId !== g.id) return;
+    const rgb = parseCssColorToRgb(autoColor);
+    if (!rgb) return;
+    pickerHsv = rgbToHsv(rgb.r, rgb.g, rgb.b);
+    colorPickerUsingCoverAuto = true;
+    syncColorPickerUI();
+  });
+
+  $('colorPickerSave')?.addEventListener('click', saveColorPickerModal);
+  $('colorPickerCancel')?.addEventListener('click', cancelColorPickerModal);
+  $('colorPickerClose')?.addEventListener('click', cancelColorPickerModal);
+  $('colorPickerOverlay')?.addEventListener('click', e => {
+    if (e.target === $('colorPickerOverlay')) cancelColorPickerModal();
+  });
+}
+
+function openColorPickerModal(g) {
+  if (!g) return;
+  bindColorPickerEvents();
+  if (colorPickerGameId && colorPickerGameId !== g.id) {
+    applyColorValueToUI(colorPickerGameId, colorPickerOriginalColor);
+  }
+
+  colorPickerGameId = g.id;
+  colorPickerOriginalColor = g.color || gameColor(Math.max(0, games.indexOf(g)));
+  colorPickerOriginalIsCustom = !!g.isCustomColor;
+  colorPickerUsingCoverAuto = !g.isCustomColor && !!g.coverColor && g.color === g.coverColor;
+  colorPickerDragOffset = { x: 0, y: 0 };
+
+  const box = $('colorPickerBox');
+  if (box) box.style.transform = '';
+  const nameEl = $('colorPickerGameName');
+  if (nameEl) nameEl.textContent = g.name || '';
+  const origSwatch = $('colorSwatchOriginal');
+  if (origSwatch) origSwatch.style.background = colorPickerOriginalColor;
+
+  const rgb = parseCssColorToRgb(colorPickerOriginalColor);
+  pickerHsv = rgb ? rgbToHsv(rgb.r, rgb.g, rgb.b) : { h: 162, s: 1, v: 1 };
+
+  renderColorPickerSwatches(g);
+  updateColorPickerAutoBtn(g);
+  syncColorPickerUI();
+  $('colorPickerOverlay')?.classList.add('open');
+}
+
+window.openColorPickerModal = openColorPickerModal;
+window.cancelColorPickerModal = cancelColorPickerModal;
+
+async function handleChangeColor(g) {
+  openColorPickerModal(g);
 }
 
 async function handleRenameGame(g) {

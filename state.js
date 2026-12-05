@@ -452,12 +452,213 @@ async function renameGame(gameId, newName) {
   await saveGames();
 }
 
+function rgbToHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  let h = 0, s = 0;
+  const d = max - min;
+  if (d !== 0) {
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0));
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+  }
+  return { h: h % 360, s, l };
+}
+
+function hslToRgb(h, s, l) {
+  h = ((h % 360) + 360) % 360;
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  let r = 0, g = 0, b = 0;
+  if (h < 60) { r = c; g = x; }
+  else if (h < 120) { r = x; g = c; }
+  else if (h < 180) { g = c; b = x; }
+  else if (h < 240) { g = x; b = c; }
+  else if (h < 300) { r = x; b = c; }
+  else { r = c; b = x; }
+  return { r: (r + m) * 255, g: (g + m) * 255, b: (b + m) * 255 };
+}
+
+function relativeLuminance(r, g, b) {
+  const lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+function extractAccentColorFromPixels(data, width, height) {
+  if (!data || !data.length || !width || !height) return null;
+  const MONO = 'hsl(210, 18%, 74%)';
+  const bins = Array.from({ length: 36 }, () => ({ weight: 0, sin: 0, cos: 0, s: 0, l: 0 }));
+  let opaqueCount = 0, chromaticCount = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      if (data[i + 3] < 128) continue;
+      opaqueCount++;
+      const edge = x < width * 0.08 || x >= width * 0.92 || y < height * 0.08 || y >= height * 0.92;
+      const wPos = edge ? 0.65 : 1.0;
+      const { h, s, l } = rgbToHsl(data[i], data[i + 1], data[i + 2]);
+      if (l < 0.08 || l > 0.93 || s < 0.16) continue;
+      chromaticCount++;
+      const wL = Math.max(0.15, 1 - Math.abs(l - 0.5) * 1.4);
+      const wS = 0.25 + Math.pow(s, 1.6) * 2.5;
+      const w = wPos * wL * wS;
+      const bin = bins[Math.floor(h / 10) % 36];
+      const rad = h * Math.PI / 180;
+      bin.weight += w;
+      bin.sin += Math.sin(rad) * w;
+      bin.cos += Math.cos(rad) * w;
+      bin.s += s * w;
+      bin.l += l * w;
+    }
+  }
+  if (opaqueCount === 0) return null;
+  if (chromaticCount / opaqueCount < 0.02) return MONO;
+  let bestBin = 0, bestScore = -1;
+  for (let b = 0; b < 36; b++) {
+    const score = bins[b].weight + 0.35 * bins[(b + 35) % 36].weight + 0.35 * bins[(b + 1) % 36].weight;
+    if (score > bestScore) { bestScore = score; bestBin = b; }
+  }
+  let tSin = 0, tCos = 0, tS = 0, tL = 0, tW = 0;
+  for (const idx of [(bestBin + 35) % 36, bestBin, (bestBin + 1) % 36]) {
+    const b = bins[idx];
+    tSin += b.sin; tCos += b.cos; tS += b.s; tL += b.l; tW += b.weight;
+  }
+  if (tW <= 0) return MONO;
+  let hOut = (Math.atan2(tSin, tCos) * 180) / Math.PI;
+  if (hOut < 0) hOut += 360;
+  const sOut = Math.min(0.95, Math.max(0.52, (tS / tW) * 1.15));
+  let lOut = Math.min(0.62, Math.max(0.48, tL / tW));
+  while (lOut < 0.72) {
+    const rgb = hslToRgb(hOut, sOut, lOut);
+    if (relativeLuminance(rgb.r, rgb.g, rgb.b) >= 0.22) break;
+    lOut = Math.min(0.72, lOut + 0.01);
+    if (lOut >= 0.72) break;
+  }
+  while (lOut > 0.45) {
+    const rgb = hslToRgb(hOut, sOut, lOut);
+    if (relativeLuminance(rgb.r, rgb.g, rgb.b) <= 0.72) break;
+    lOut = Math.max(0.45, lOut - 0.01);
+    if (lOut <= 0.45) break;
+  }
+  return `hsl(${Math.round(hOut) % 360}, ${Math.round(sOut * 100)}%, ${Math.round(lOut * 100)}%)`;
+}
+
+function rgbToHex(r, g, b) {
+  const clamp = n => Math.max(0, Math.min(255, Math.round(n)));
+  return '#' + [clamp(r), clamp(g), clamp(b)].map(v => v.toString(16).padStart(2, '0')).join('');
+}
+
+function rgbToHsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const d = max - min;
+  const v = max;
+  const s = max === 0 ? 0 : d / max;
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0));
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+  }
+  return { h: ((h % 360) + 360) % 360, s, v };
+}
+
+function hsvToRgb(h, s, v) {
+  h = ((h % 360) + 360) % 360;
+  s = Math.max(0, Math.min(1, s));
+  v = Math.max(0, Math.min(1, v));
+  const c = v * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = v - c;
+  let r = 0, g = 0, b = 0;
+  if (h < 60) { r = c; g = x; }
+  else if (h < 120) { r = x; g = c; }
+  else if (h < 180) { g = c; b = x; }
+  else if (h < 240) { g = x; b = c; }
+  else if (h < 300) { r = x; b = c; }
+  else { r = c; b = x; }
+  return {
+    r: Math.round((r + m) * 255),
+    g: Math.round((g + m) * 255),
+    b: Math.round((b + m) * 255)
+  };
+}
+
+function parseCssColorToRgb(colorStr) {
+  if (!colorStr || typeof colorStr !== 'string') return null;
+  const s = colorStr.trim();
+  const hex6 = s.match(/^#([0-9a-f]{6})$/i);
+  if (hex6) {
+    const n = parseInt(hex6[1], 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+  const hex3 = s.match(/^#([0-9a-f]{3})$/i);
+  if (hex3) {
+    const chars = hex3[1];
+    return {
+      r: parseInt(chars[0] + chars[0], 16),
+      g: parseInt(chars[1] + chars[1], 16),
+      b: parseInt(chars[2] + chars[2], 16)
+    };
+  }
+  const rgbMatch = s.match(/^rgb\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\)$/i);
+  if (rgbMatch) {
+    const clamp = n => Math.max(0, Math.min(255, Math.round(parseFloat(n))));
+    return { r: clamp(rgbMatch[1]), g: clamp(rgbMatch[2]), b: clamp(rgbMatch[3]) };
+  }
+  const hslMatch = s.match(/^hsl\(\s*([\d.]+)\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%\s*\)$/i);
+  if (hslMatch) {
+    const rgb = hslToRgb(
+      parseFloat(hslMatch[1]),
+      Math.max(0, Math.min(1, parseFloat(hslMatch[2]) / 100)),
+      Math.max(0, Math.min(1, parseFloat(hslMatch[3]) / 100))
+    );
+    return {
+      r: Math.max(0, Math.min(255, Math.round(rgb.r))),
+      g: Math.max(0, Math.min(255, Math.round(rgb.g))),
+      b: Math.max(0, Math.min(255, Math.round(rgb.b)))
+    };
+  }
+  return null;
+}
+
+function getContrastTextColor(colorStr) {
+  const rgb = parseCssColorToRgb(colorStr);
+  if (!rgb) return 'hsl(220, 28%, 8%)';
+  return relativeLuminance(rgb.r, rgb.g, rgb.b) > 0.34 ? 'hsl(220, 28%, 8%)' : '#ffffff';
+}
+
+async function setGameColor(gameId, color, isCustom = true) {
+  const g = gameById(gameId);
+  if (!g || !color) return;
+  g.color = color;
+  if (isCustom) {
+    g.isCustomColor = true;
+  } else {
+    delete g.isCustomColor;
+  }
+  await saveGames();
+}
+
 async function changeGameColor(gameId) {
   const g = gameById(gameId);
   if (!g) return;
   const currentIdx = PALETTE.indexOf(g.color);
-  const nextIdx = (currentIdx + 1) % PALETTE.length;
-  g.color = PALETTE[nextIdx];
+  if (currentIdx === -1) {
+    g.color = PALETTE[0];
+    g.isCustomColor = true;
+  } else if (currentIdx === PALETTE.length - 1 && g.coverColor && !PALETTE.includes(g.coverColor)) {
+    g.color = g.coverColor;
+    delete g.isCustomColor;
+  } else {
+    g.color = PALETTE[(currentIdx + 1) % PALETTE.length];
+    g.isCustomColor = true;
+  }
   await saveGames();
 }
 
@@ -763,7 +964,9 @@ if (typeof module !== 'undefined') {
     addSessionNoteToObject, updateSessionNoteOnObject, deleteSessionNoteFromObject,
     applySessionNote, updateSessionNote, addSessionNote, editSessionNote, deleteSessionNote, clearSessionNotes,
     getMinSessionDurationMs,
-    resolveHltbImage, addDlc
+    resolveHltbImage, addDlc,
+    rgbToHsl, hslToRgb, relativeLuminance, extractAccentColorFromPixels, changeGameColor,
+    rgbToHex, rgbToHsv, hsvToRgb, parseCssColorToRgb, getContrastTextColor, setGameColor
   };
 }
 
