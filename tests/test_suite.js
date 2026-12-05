@@ -6,9 +6,11 @@ const assert = require('node:assert/strict');
 // Import project modules
 const { TRANSLATIONS } = require('../i18n.js');
 const {
-  msToHMS, fmtDur, fmtShort, parseDurationInput, fmtSessionTime, todayKey, yesterdayKey, toLocalDateKey, genId,
+  msToHMS, fmtDur, fmtShort, fmtCompactDuration, parseDurationInput, fmtSessionTime, todayKey, yesterdayKey, toLocalDateKey, genId,
   totalMs, todayMs, bestMs, filteredTotalMs, filteredTodayMs, filteredBestMs, filteredSessionCount,
   updateGameHltbData, unlinkGameHltbData,
+  normalizeSessionNote, getSessionNotes, addSessionNoteToObject, updateSessionNoteOnObject, deleteSessionNoteFromObject, applySessionNote, MAX_SESSION_NOTE_LENGTH,
+  getMinSessionDurationMs, MAX_MIN_SESSION_SECONDS,
   settings
 } = require('../state.js');
 
@@ -429,5 +431,80 @@ test('settings defaults autoLaunchOnGame to false and watcher files exist', () =
   assert.equal(settings.autoLaunchOnGame, false);
   assert.equal(fs.existsSync(path.join(__dirname, '..', 'watcher', 'GameTimeWatcher.cs')), true);
   assert.equal(fs.existsSync(path.join(__dirname, '..', 'watcher', 'GameTimeWatcher.exe')), true);
+});
+
+// ─── 14. Session Note Normalization & Application Tests ───────────────────────
+test('normalizeSessionNote trims whitespace, handles non-strings, and enforces max length', () => {
+  assert.equal(normalizeSessionNote('  Malenia defeated!  '), 'Malenia defeated!');
+  assert.equal(normalizeSessionNote('   '), '');
+  assert.equal(normalizeSessionNote(null), '');
+  assert.equal(normalizeSessionNote(undefined), '');
+  const longText = 'a'.repeat(MAX_SESSION_NOTE_LENGTH + 50);
+  assert.equal(normalizeSessionNote(longText).length, MAX_SESSION_NOTE_LENGTH);
+});
+
+test('applySessionNote and multi-note helpers support multiple notes and legacy migration', () => {
+  // Legacy single note migrates cleanly when reading or adding another note
+  const legacySession = { id: 's-legacy', durationMs: 1800000, note: 'First boss down' };
+  const initialNotes = getSessionNotes(legacySession);
+  assert.equal(initialNotes.length, 1);
+  assert.equal(initialNotes[0].text, 'First boss down');
+
+  // Adding a second note migrates into notes[] array and removes legacy `note`
+  const added = addSessionNoteToObject(legacySession, '  Found secret sword  ');
+  assert.ok(added && added.id);
+  assert.equal('note' in legacySession, false);
+  assert.equal(getSessionNotes(legacySession).length, 2);
+  assert.equal(getSessionNotes(legacySession)[1].text, 'Found secret sword');
+
+  // Editing an individual note updates only that note
+  updateSessionNoteOnObject(legacySession, added.id, 'Found Moonlight Greatsword');
+  assert.equal(getSessionNotes(legacySession)[1].text, 'Found Moonlight Greatsword');
+  assert.equal(getSessionNotes(legacySession)[0].text, 'First boss down');
+
+  // Deleting an individual note preserves the rest
+  deleteSessionNoteFromObject(legacySession, added.id);
+  assert.equal(getSessionNotes(legacySession).length, 1);
+  assert.equal(getSessionNotes(legacySession)[0].text, 'First boss down');
+
+  // Clearing removes notes property cleanly
+  assert.equal(applySessionNote(legacySession, '   '), '');
+  assert.equal('notes' in legacySession, false);
+  assert.equal('note' in legacySession, false);
+});
+
+// ─── 15. Minimum Session Duration Setting Tests ───────────────────────────────
+test('getMinSessionDurationMs clamps between 0 and 10 minutes and formats cleanly', () => {
+  const originalMin = settings.minSessionDuration;
+  const originalLang = settings.lang;
+  try {
+    assert.equal(MAX_MIN_SESSION_SECONDS, 600);
+    assert.equal(settings.minSessionDuration, 60);
+    assert.equal(getMinSessionDurationMs(), 60000);
+
+    settings.minSessionDuration = 0;
+    assert.equal(getMinSessionDurationMs(), 0);
+
+    settings.minSessionDuration = 120;
+    assert.equal(getMinSessionDurationMs(), 120000);
+
+    settings.minSessionDuration = 999; // Exceeds 10 min cap
+    assert.equal(getMinSessionDurationMs(), 600000);
+
+    settings.minSessionDuration = -10; // Negative clamps to 0
+    assert.equal(getMinSessionDurationMs(), 0);
+
+    settings.lang = 'tr';
+    assert.equal(fmtCompactDuration(60000), '1dk');
+    assert.equal(fmtCompactDuration(90000), '1dk 30sn');
+    assert.equal(fmtCompactDuration(600000), '10dk');
+
+    settings.lang = 'en';
+    assert.equal(fmtCompactDuration(120000), '2m');
+    assert.equal(fmtCompactDuration(45000), '45s');
+  } finally {
+    settings.minSessionDuration = originalMin;
+    settings.lang = originalLang;
+  }
 });
 

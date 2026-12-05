@@ -347,7 +347,8 @@ async function stopSession() {
   const g = gameById(activeGameId); if(!g) return false;
   const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
   
-  const isTooShort = activeState.runningMs < 60000;
+  const minDurationMs = getMinSessionDurationMs();
+  const isTooShort = activeState.runningMs <= 0 || (minDurationMs > 0 && activeState.runningMs < minDurationMs);
   if (!isTooShort) {
     const endTs = (activeState.isPaused || activeState.isAutoPaused) && activeState.lastActiveTs
       ? activeState.lastActiveTs
@@ -369,8 +370,10 @@ async function stopSession() {
   
   if (!isTooShort) {
     toast(dict.toast_session_saved);
-  } else {
-    toast(dict.toast_session_too_short || (settings.lang === 'tr' ? "⚠️ Oturum 1 dakikadan kısa olduğu için kaydedilmedi" : "⚠️ Session too short (< 1 min) — not saved"));
+  } else if (minDurationMs > 0) {
+    const minLabel = fmtCompactDuration(minDurationMs);
+    const tpl = dict.toast_session_too_short || (settings.lang === 'tr' ? "⚠️ Oturum minimum süreden (DURATION) kısa olduğu için kaydedilmedi" : "⚠️ Session shorter than minimum duration (DURATION) — not saved");
+    toast(tpl.replace('DURATION', minLabel));
   }
   syncTrayStatus();
   return !isTooShort;

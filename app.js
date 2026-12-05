@@ -24,13 +24,14 @@ $('clearSessionsBtn').addEventListener('click',()=>{
 
   const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
   showConfirm(dict.confirm_clear_sessions_title, dict.confirm_clear_sessions_text.replace('COUNT', sessionsToClear.length),()=>{
+    const undoSnap = snapshotGames();
     g.sessions = g.sessions.filter(s => {
       if (target === 'overall') return false;
       if (target === null) return !!s.dlcId;
       return s.dlcId !== target;
     });
     saveGames(); renderSessionList(); renderStats(); renderSidebar();
-    toast(dict.toast_sessions_cleared);
+    showUndoToast(dict.toast_sessions_cleared, undoSnap);
   });
 });
 
@@ -98,6 +99,7 @@ $('deleteSelectedSessionsBtn').addEventListener('click', () => {
       const g = gameById(selectedId);
       if (!g) return;
       
+      const undoSnap = snapshotGames();
       g.sessions = g.sessions.filter(s => !selectedSessionIds.has(s.id));
       saveGames();
       
@@ -114,7 +116,7 @@ $('deleteSelectedSessionsBtn').addEventListener('click', () => {
       renderSessionList();
       renderStats();
       renderSidebar();
-      toast(dict.toast_selected_deleted);
+      showUndoToast(dict.toast_selected_deleted, undoSnap);
     }
   );
 });
@@ -124,11 +126,13 @@ $('deleteGameBtn').addEventListener('click',()=>{
   const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
   showConfirm(dict.confirm_delete_game_title, dict.confirm_delete_game_text.replace('NAME', g.name),()=>{
     if(activeGameId===selectedId) { stopSession(); }
+    const undoSnap = snapshotGames();
+    const deletedId = selectedId;
     games=games.filter(x=>x.id!==selectedId);
     saveGames(); selectedId=null;
     $('gamePage').classList.add('hidden');
     $('welcomeScreen').classList.remove('hidden');
-    renderSidebar(); toast(dict.toast_game_deleted);
+    renderSidebar(); showUndoToast(dict.toast_game_deleted, undoSnap, { reselectId: deletedId });
   });
 });
 
@@ -214,6 +218,7 @@ $('deleteSelectedDlcsBtn').addEventListener('click', () => {
     dict.confirm_delete_selected_dlc_title,
     dict.confirm_delete_selected_dlc_text.replace('COUNT', selectedDlcIds.size),
     async () => {
+      const undoSnap = snapshotGames();
       await deleteDlcs(selectedId, Array.from(selectedDlcIds));
       
       isDlcMultiSelectMode = false;
@@ -230,7 +235,7 @@ $('deleteSelectedDlcsBtn').addEventListener('click', () => {
       renderSessionList();
       renderStats();
       renderSidebar();
-      toast(dict.toast_selected_dlc_deleted);
+      showUndoToast(dict.toast_selected_dlc_deleted, undoSnap);
     }
   );
 });
@@ -730,6 +735,16 @@ function openAddSessionModal() {
   $('newSessionHours').value = '';
   $('newSessionMinutes').value = '';
   $('newSessionSeconds').value = '';
+  const noteEl = $('newSessionNote');
+  if (noteEl) {
+    noteEl.value = '';
+    updateNoteCounter(noteEl, $('newSessionNoteCounter'));
+  }
+  const noteHintEl = $('newSessionNoteHint');
+  if (noteHintEl) {
+    noteHintEl.style.display = 'none';
+    noteHintEl.textContent = '';
+  }
   
   // Populate dynamic select options
   const targetSelect = $('newSessionTarget');
@@ -826,6 +841,22 @@ function openEditSessionModal(session) {
   }
   
   targetSelect.value = session.dlcId || 'main';
+  const existingNotes = getSessionNotes(session);
+  const noteEl = $('newSessionNote');
+  const noteHintEl = $('newSessionNoteHint');
+  if (noteEl) {
+    noteEl.value = existingNotes.length === 1 ? existingNotes[0].text : '';
+    updateNoteCounter(noteEl, $('newSessionNoteCounter'));
+  }
+  if (noteHintEl) {
+    if (existingNotes.length > 1) {
+      noteHintEl.textContent = (dict.session_note_existing_hint || 'COUNT mevcut not korunacak (ek not yazabilirsin)').replace('COUNT', existingNotes.length);
+      noteHintEl.style.display = 'block';
+    } else {
+      noteHintEl.style.display = 'none';
+      noteHintEl.textContent = '';
+    }
+  }
   
   $('addSessionOverlay').classList.add('open');
   setTimeout(() => $('newSessionHours').focus(), 50);
@@ -1064,6 +1095,7 @@ $('addSessionConfirm').addEventListener('click', async () => {
   
   const targetVal = $('newSessionTarget').value;
   const dlcId = targetVal === 'main' ? null : targetVal;
+  const noteVal = $('newSessionNote') ? $('newSessionNote').value : '';
   
   if (editingSessionId) {
     const s = g.sessions.find(x => x.id === editingSessionId);
@@ -1073,6 +1105,14 @@ $('addSessionConfirm').addEventListener('click', async () => {
       s.durationMs = durationMs;
       s.dateKey = dateKey;
       s.dlcId = dlcId;
+      const existingNotes = getSessionNotes(s);
+      if (existingNotes.length > 1) {
+        if (normalizeSessionNote(noteVal)) {
+          addSessionNoteToObject(s, noteVal);
+        }
+      } else {
+        applySessionNote(s, noteVal);
+      }
     }
     g.sessions.sort((a, b) => new Date(b.startTs) - new Date(a.startTs));
     await saveGames();
@@ -1082,14 +1122,16 @@ $('addSessionConfirm').addEventListener('click', async () => {
     toast(dict.toast_session_updated || (settings.lang === 'tr' ? '✅ Oturum başarıyla güncellendi!' : '✅ Session updated successfully!'));
     closeAddSessionModal();
   } else {
-    g.sessions.unshift({
+    const newSession = {
       id: genId(),
       startTs: startTs,
       endTs: endTs,
       durationMs: durationMs,
       dateKey: dateKey,
       dlcId: dlcId
-    });
+    };
+    applySessionNote(newSession, noteVal);
+    g.sessions.unshift(newSession);
     g.sessions.sort((a, b) => new Date(b.startTs) - new Date(a.startTs));
     await saveGames();
     renderSessionList();
@@ -1448,10 +1490,278 @@ document.addEventListener('keydown', (e) => {
     if ($('confirmOverlay')?.classList.contains('open')) {
       $('confirmOverlay').classList.remove('open');
       confirmCb = null;
+    } else if ($('sessionNoteOverlay')?.classList.contains('open')) {
+      closeSessionNoteModal();
     } else if ($('promptOverlay')?.classList.contains('open')) {
       $('promptOverlay').classList.remove('open');
       promptCb = null;
     }
+  }
+});
+
+// ─── Quick Session Note Modal ─────────────────────────────────────────────────
+let editingNoteSessionId = null;
+let editingNoteItemId = null;
+
+function updateNoteCounter(textareaEl, counterEl) {
+  if (!textareaEl || !counterEl) return;
+  const maxLen = typeof MAX_SESSION_NOTE_LENGTH === 'number' ? MAX_SESSION_NOTE_LENGTH : 300;
+  counterEl.textContent = `${textareaEl.value.length} / ${maxLen}`;
+}
+
+function getCurrentNoteSession() {
+  if (!selectedId || !editingNoteSessionId) return null;
+  const g = gameById(selectedId);
+  return g?.sessions?.find(x => x.id === editingNoteSessionId) || null;
+}
+
+function syncSessionNoteModalMode() {
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  const session = getCurrentNoteSession();
+  const notes = getSessionNotes(session);
+  const labelEl = $('sessionNoteInputLabel');
+  const saveBtn = $('sessionNoteSave');
+  const cancelBtn = $('sessionNoteCancel');
+  const clearBtn = $('sessionNoteClear');
+
+  if (editingNoteItemId) {
+    if (labelEl) {
+      labelEl.dataset.i18n = 'session_note_edit_label';
+      labelEl.textContent = dict.session_note_edit_label;
+    }
+    if (saveBtn) {
+      saveBtn.dataset.i18n = 'save';
+      saveBtn.textContent = dict.save;
+    }
+    if (cancelBtn) {
+      cancelBtn.dataset.i18n = 'cancel';
+      cancelBtn.textContent = dict.cancel;
+    }
+    if (clearBtn) clearBtn.style.display = 'none';
+  } else {
+    if (labelEl) {
+      labelEl.dataset.i18n = 'session_note_add_label';
+      labelEl.textContent = dict.session_note_add_label;
+    }
+    if (saveBtn) {
+      saveBtn.dataset.i18n = 'session_note_add_btn';
+      saveBtn.textContent = dict.session_note_add_btn;
+    }
+    if (cancelBtn) {
+      cancelBtn.dataset.i18n = 'session_note_close_btn';
+      cancelBtn.textContent = dict.session_note_close_btn;
+    }
+    if (clearBtn) {
+      clearBtn.style.display = notes.length > 0 ? 'inline-flex' : 'none';
+    }
+  }
+}
+
+function renderSessionNotesModalList() {
+  const listEl = $('sessionNotesModalList');
+  if (!listEl) return;
+  listEl.textContent = '';
+
+  const session = getCurrentNoteSession();
+  const notes = getSessionNotes(session);
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+
+  notes.forEach(noteItem => {
+    const card = document.createElement('div');
+    card.className = 'session-note-card' + (editingNoteItemId === noteItem.id ? ' is-editing' : '');
+
+    const textEl = document.createElement('div');
+    textEl.className = 'session-note-card-text';
+    textEl.textContent = noteItem.text;
+    textEl.addEventListener('click', () => startEditingNoteItem(noteItem));
+
+    const actions = document.createElement('div');
+    actions.className = 'session-note-card-actions';
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'session-note-card-btn btn-edit';
+    editBtn.title = dict.session_note_edit_label;
+    editBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4z"></path></svg>`;
+    editBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      startEditingNoteItem(noteItem);
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'session-note-card-btn btn-del';
+    delBtn.title = settings.lang === 'tr' ? 'Sil' : 'Delete';
+    delBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3,6 5,6 21,6"/><path d="M19,6l-1,14H6L5,6"/><path d="M10,11v6"/><path d="M14,11v6"/></svg>`;
+    delBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (!selectedId || !editingNoteSessionId) return;
+      const undoSnap = snapshotGames();
+      await deleteSessionNote(selectedId, editingNoteSessionId, noteItem.id);
+      if (editingNoteItemId === noteItem.id) {
+        editingNoteItemId = null;
+        const input = $('sessionNoteInput');
+        if (input) {
+          input.value = '';
+          updateNoteCounter(input, $('sessionNoteCounter'));
+        }
+      }
+      renderSessionNotesModalList();
+      syncSessionNoteModalMode();
+      renderSessionList();
+      showUndoToast(dict.toast_session_note_cleared, undoSnap);
+    });
+
+    actions.appendChild(editBtn);
+    actions.appendChild(delBtn);
+    card.appendChild(textEl);
+    card.appendChild(actions);
+    listEl.appendChild(card);
+  });
+}
+
+function startEditingNoteItem(noteItem) {
+  editingNoteItemId = noteItem.id;
+  const input = $('sessionNoteInput');
+  if (input) {
+    input.value = noteItem.text;
+    updateNoteCounter(input, $('sessionNoteCounter'));
+    input.focus();
+    const len = input.value.length;
+    input.setSelectionRange(len, len);
+  }
+  renderSessionNotesModalList();
+  syncSessionNoteModalMode();
+}
+
+function openSessionNoteModal(session, focusNoteId = null) {
+  if (!session || !selectedId) return;
+  editingNoteSessionId = session.id;
+  const notes = getSessionNotes(session);
+  const targetNote = focusNoteId ? notes.find(n => n.id === focusNoteId) : null;
+  editingNoteItemId = targetNote ? targetNote.id : null;
+
+  const input = $('sessionNoteInput');
+  if (input) {
+    input.value = targetNote ? targetNote.text : '';
+    updateNoteCounter(input, $('sessionNoteCounter'));
+  }
+
+  renderSessionNotesModalList();
+  syncSessionNoteModalMode();
+  $('sessionNoteOverlay')?.classList.add('open');
+  setTimeout(() => {
+    if (input) {
+      input.focus();
+      const len = input.value.length;
+      input.setSelectionRange(len, len);
+    }
+  }, 80);
+}
+
+function closeSessionNoteModal() {
+  editingNoteSessionId = null;
+  editingNoteItemId = null;
+  $('sessionNoteOverlay')?.classList.remove('open');
+}
+
+window.openSessionNoteModal = openSessionNoteModal;
+
+$('newSessionNote')?.addEventListener('input', () => {
+  updateNoteCounter($('newSessionNote'), $('newSessionNoteCounter'));
+});
+
+$('newSessionNote')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    $('addSessionConfirm')?.click();
+  }
+});
+
+$('sessionNoteInput')?.addEventListener('input', () => {
+  updateNoteCounter($('sessionNoteInput'), $('sessionNoteCounter'));
+});
+
+$('sessionNoteInput')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    $('sessionNoteSave')?.click();
+  }
+});
+
+$('sessionNoteSave')?.addEventListener('click', async () => {
+  if (!editingNoteSessionId || !selectedId) return;
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  const input = $('sessionNoteInput');
+  const rawVal = input?.value || '';
+  const cleaned = normalizeSessionNote(rawVal);
+
+  if (editingNoteItemId) {
+    const undoSnap = cleaned ? null : snapshotGames();
+    await editSessionNote(selectedId, editingNoteSessionId, editingNoteItemId, rawVal);
+    editingNoteItemId = null;
+    if (input) {
+      input.value = '';
+      updateNoteCounter(input, $('sessionNoteCounter'));
+    }
+    renderSessionNotesModalList();
+    syncSessionNoteModalMode();
+    renderSessionList();
+    if (cleaned) toast(dict.toast_session_note_saved);
+    else showUndoToast(dict.toast_session_note_cleared, undoSnap);
+  } else {
+    if (!cleaned) {
+      input?.focus();
+      return;
+    }
+    await addSessionNote(selectedId, editingNoteSessionId, cleaned);
+    if (input) {
+      input.value = '';
+      updateNoteCounter(input, $('sessionNoteCounter'));
+      input.focus();
+    }
+    renderSessionNotesModalList();
+    syncSessionNoteModalMode();
+    renderSessionList();
+    toast(dict.toast_session_note_added);
+  }
+});
+
+$('sessionNoteClear')?.addEventListener('click', async () => {
+  if (!editingNoteSessionId || !selectedId) return;
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  const undoSnap = snapshotGames();
+  await clearSessionNotes(selectedId, editingNoteSessionId);
+  editingNoteItemId = null;
+  const input = $('sessionNoteInput');
+  if (input) {
+    input.value = '';
+    updateNoteCounter(input, $('sessionNoteCounter'));
+  }
+  renderSessionNotesModalList();
+  syncSessionNoteModalMode();
+  renderSessionList();
+  showUndoToast(dict.toast_session_notes_cleared, undoSnap);
+});
+
+$('sessionNoteCancel')?.addEventListener('click', () => {
+  if (editingNoteItemId) {
+    editingNoteItemId = null;
+    const input = $('sessionNoteInput');
+    if (input) {
+      input.value = '';
+      updateNoteCounter(input, $('sessionNoteCounter'));
+      input.focus();
+    }
+    renderSessionNotesModalList();
+    syncSessionNoteModalMode();
+  } else {
+    closeSessionNoteModal();
+  }
+});
+$('sessionNoteOverlay')?.addEventListener('click', (e) => {
+  if (e.target === $('sessionNoteOverlay')) {
+    closeSessionNoteModal();
   }
 });
 
@@ -1568,6 +1878,136 @@ function toast(msg, iconType) {
   toastTO = setTimeout(() => el.classList.remove('show'), 3000);
 }
 
+// ─── Undo (Geri Al) ───────────────────────────────────────────────────────────
+// Every delete / clear action takes a snapshot of `games` first, then calls
+// showUndoToast(). For 5 seconds a "Geri Al" button with a shrinking bar is
+// shown; clicking it (or Ctrl+Z) restores the snapshot.
+const UNDO_DURATION_MS = 5000;
+let undoEntry = null; // { snapshot, selectedId, reselectId, afterRestore, timer }
+
+function snapshotGames() {
+  return JSON.parse(JSON.stringify(games));
+}
+
+function hideUndoToast() {
+  const el = $('undoToast');
+  if (el) el.classList.remove('show');
+  document.body.classList.remove('has-undo-toast');
+  const bar = $('undoToastBar');
+  if (bar) bar.classList.remove('running');
+}
+
+function dismissUndo() {
+  if (undoEntry) clearTimeout(undoEntry.timer);
+  undoEntry = null;
+  hideUndoToast();
+}
+
+/**
+ * @param {string} msg       Message to show (emoji prefix is stripped)
+ * @param {Array}  snapshot  Result of snapshotGames() taken BEFORE the deletion
+ * @param {Object} [opts]    { reselectId, afterRestore }
+ */
+function showUndoToast(msg, snapshot, opts = {}) {
+  const el = $('undoToast');
+  if (!el || !snapshot) { toast(msg); return; }
+
+  if (undoEntry) clearTimeout(undoEntry.timer);
+
+  // Hide any regular toast so both don't stack with the same message
+  const plain = $('toast');
+  if (plain) { plain.classList.remove('show'); clearTimeout(toastTO); }
+
+  let cleanMsg = String(msg || '');
+  for (const [pattern] of TOAST_EMOJI_MAP) {
+    if (pattern.test(cleanMsg)) { cleanMsg = cleanMsg.replace(pattern, ''); break; }
+  }
+  $('undoToastMsg').textContent = cleanMsg;
+
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  const lbl = $('undoToastBtnLabel');
+  if (lbl) lbl.textContent = dict.undo || (settings.lang === 'tr' ? 'Geri Al' : 'Undo');
+
+  // Restart the shrinking bar animation
+  const bar = $('undoToastBar');
+  if (bar) {
+    bar.style.setProperty('--undo-duration', UNDO_DURATION_MS + 'ms');
+    bar.classList.remove('running');
+    void bar.offsetWidth; // force reflow
+    bar.classList.add('running');
+  }
+
+  el.classList.add('show');
+  document.body.classList.add('has-undo-toast');
+
+  undoEntry = {
+    snapshot,
+    selectedId,
+    reselectId: opts.reselectId || null,
+    afterRestore: typeof opts.afterRestore === 'function' ? opts.afterRestore : null,
+    timer: setTimeout(dismissUndo, UNDO_DURATION_MS)
+  };
+}
+
+async function performUndo() {
+  if (!undoEntry) return;
+  const entry = undoEntry;
+  dismissUndo();
+
+  // Restore snapshot but keep anything created in the meantime
+  // (new games or sessions recorded during the undo window).
+  const snapIds = new Set(entry.snapshot.map(g => g.id));
+  const restored = entry.snapshot.map(sg => {
+    const cur = games.find(g => g.id === sg.id);
+    if (cur && Array.isArray(cur.sessions)) {
+      const known = new Set((sg.sessions || []).map(s => s.id));
+      const extra = cur.sessions.filter(s => !known.has(s.id));
+      if (extra.length) {
+        sg.sessions = [...extra, ...(sg.sessions || [])]
+          .sort((a, b) => new Date(b.startTs) - new Date(a.startTs));
+      }
+    }
+    return sg;
+  });
+  games.filter(g => !snapIds.has(g.id)).forEach(g => restored.push(g));
+  games = restored;
+  await saveGames();
+
+  const targetId = entry.reselectId || entry.selectedId;
+  if (!selectedId && targetId && gameById(targetId)) {
+    selectGame(targetId);
+  } else if (selectedId && gameById(selectedId)) {
+    renderGameHeader(); renderStats(); renderSessionList();
+    renderDlcSection(); renderHltbSection();
+  }
+  renderSidebar();
+
+  if (editingNoteSessionId && $('sessionNoteOverlay')?.classList.contains('open')) {
+    renderSessionNotesModalList();
+    syncSessionNoteModalMode();
+  }
+  if (entry.afterRestore) entry.afterRestore();
+
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  toast(dict.toast_undo_done || (settings.lang === 'tr' ? '🔄 İşlem geri alındı' : '🔄 Action undone'));
+}
+
+$('undoToastBtn')?.addEventListener('click', performUndo);
+
+// Ctrl+Z while the undo bar is visible (not while typing in a field)
+document.addEventListener('keydown', (e) => {
+  if (!undoEntry) return;
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) {
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    e.preventDefault();
+    performUndo();
+  }
+});
+
+window.snapshotGames = snapshotGames;
+window.showUndoToast = showUndoToast;
+
 // ─── Titlebar ─────────────────────────────────────────────────────────────────
 if(isElectron) {
   $('btnMin').addEventListener('click',()=>window.electronAPI.minimize());
@@ -1585,6 +2025,7 @@ $('hltbUnlinkBtn').addEventListener('click', () => {
     dict.confirm_unlink_hltb_title || (settings.lang === 'tr' ? 'Eşleşmeyi Kaldır' : 'Unlink Match'),
     dict.confirm_unlink_hltb_text || (settings.lang === 'tr' ? 'HowLongToBeat eşleşmesi kaldırılacak. Emin misiniz?' : 'HowLongToBeat match will be removed. Are you sure?'),
     async () => {
+      const undoSnap = snapshotGames();
       if (activeDlc) {
         await unlinkDlcHltbData(selectedId, activeDlc.id);
       } else {
@@ -1593,7 +2034,7 @@ $('hltbUnlinkBtn').addEventListener('click', () => {
       renderHltbSection();
       renderSidebar();
       renderGameHeader();
-      toast(dict.toast_hltb_unlinked);
+      showUndoToast(dict.toast_hltb_unlinked, undoSnap);
     }
   );
 });

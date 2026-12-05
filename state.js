@@ -21,6 +21,7 @@ let games        = [];   // [{id,name,exe,color,sessions:[]}]
 let settings = {
   afkTimeout: 600,
   altTabTimeout: 120,
+  minSessionDuration: 60,
   autoSaveOnClose: true,
   startMinimized: false,
   autoLaunchOnGame: false,
@@ -62,6 +63,20 @@ function fmtDur(ms) {
   const {h,m,s} = msToHMS(ms);
   const dict = getTranslationDict();
   if(h>0) return `${h}${dict.dur_hour} ${pad(m)}${dict.dur_min}`;
+  if(m>0) return `${m}${dict.dur_min} ${pad(s)}${dict.dur_sec}`;
+  return `${s}${dict.dur_sec}`;
+}
+function fmtSessionDur(ms) {
+  const {h,m,s} = msToHMS(Math.max(0, ms || 0));
+  const dict = getTranslationDict();
+  if(h>0) return `${h}${dict.dur_hour} ${pad(m)}${dict.dur_min}`;
+  if(m>0) return `${m}${dict.dur_min}`;
+  return `${s}${dict.dur_sec}`;
+}
+function fmtDurFull(ms) {
+  const {h,m,s} = msToHMS(Math.max(0, ms || 0));
+  const dict = getTranslationDict();
+  if(h>0) return `${h}${dict.dur_hour} ${pad(m)}${dict.dur_min} ${pad(s)}${dict.dur_sec}`;
   if(m>0) return `${m}${dict.dur_min} ${pad(s)}${dict.dur_sec}`;
   return `${s}${dict.dur_sec}`;
 }
@@ -322,7 +337,7 @@ async function loadSettings() {
     } catch {}
   }
   if (s) {
-    settings = { afkTimeout: 600, altTabTimeout: 120, autoSaveOnClose: true, startMinimized: false, autoLaunchOnGame: false, closeToTray: true, lang: navigator.language.startsWith('tr') ? 'tr' : 'en', ...s };
+    settings = { afkTimeout: 600, altTabTimeout: 120, minSessionDuration: 60, autoSaveOnClose: true, startMinimized: false, autoLaunchOnGame: false, closeToTray: true, lang: navigator.language.startsWith('tr') ? 'tr' : 'en', ...s };
   }
   if (isElectron) {
     window.electronAPI.setCloseToTray(settings.closeToTray !== false);
@@ -377,7 +392,8 @@ async function loadState() {
     }
     
     // If there was an unsaved session when the app/PC closed, safely save it with its actual played time
-    if (d.runningMs && d.runningMs >= 60000) {
+    const minSessionMs = getMinSessionDurationMs();
+    if (d.runningMs && d.runningMs > 0 && (minSessionMs === 0 || d.runningMs >= minSessionMs)) {
       const startD = d.startTs ? new Date(d.startTs) : new Date(Date.now() - d.runningMs);
       const endD = d.lastActiveTs ? new Date(d.lastActiveTs) : new Date(startD.getTime() + d.runningMs);
       if (!g.sessions) g.sessions = [];
@@ -575,15 +591,178 @@ async function unlinkDlcHltbData(gameId, dlcId) {
   await saveGames();
 }
 
+const MAX_SESSION_NOTE_LENGTH = 300;
+const MAX_MIN_SESSION_SECONDS = 600;
+
+function getMinSessionDurationMs() {
+  const raw = settings && settings.minSessionDuration !== undefined ? Number(settings.minSessionDuration) : 60;
+  if (!Number.isFinite(raw) || raw < 0) return 0;
+  return Math.min(MAX_MIN_SESSION_SECONDS, Math.floor(raw)) * 1000;
+}
+
+function fmtCompactDuration(ms) {
+  const { h, m, s } = msToHMS(ms);
+  const dict = getTranslationDict();
+  if (h > 0) return m > 0 ? `${h}${dict.dur_hour} ${m}${dict.dur_min}` : `${h}${dict.dur_hour}`;
+  if (m > 0) return s > 0 ? `${m}${dict.dur_min} ${s}${dict.dur_sec}` : `${m}${dict.dur_min}`;
+  return `${s}${dict.dur_sec}`;
+}
+
+function normalizeSessionNote(note) {
+  if (typeof note !== 'string') return '';
+  return note.trim().slice(0, MAX_SESSION_NOTE_LENGTH);
+}
+
+function getSessionNotes(session) {
+  if (!session) return [];
+  if (Array.isArray(session.notes)) {
+    return session.notes
+      .map((n, idx) => {
+        if (typeof n === 'string') {
+          const text = normalizeSessionNote(n);
+          return text ? { id: `note-${idx}`, text } : null;
+        }
+        if (n && typeof n === 'object') {
+          const text = normalizeSessionNote(n.text);
+          if (!text) return null;
+          return {
+            id: n.id || `note-${idx}`,
+            text,
+            ...(n.createdTs ? { createdTs: n.createdTs } : {})
+          };
+        }
+        return null;
+      })
+      .filter(Boolean);
+  }
+  const legacy = normalizeSessionNote(session.note);
+  return legacy ? [{ id: 'legacy-note', text: legacy }] : [];
+}
+
+function setSessionNotesOnObject(session, notesList) {
+  if (!session) return [];
+  const cleaned = (Array.isArray(notesList) ? notesList : [])
+    .map(n => {
+      const text = typeof n === 'string' ? normalizeSessionNote(n) : normalizeSessionNote(n && n.text);
+      if (!text) return null;
+      return {
+        id: (n && typeof n === 'object' && n.id) ? n.id : genId(),
+        text,
+        createdTs: (n && typeof n === 'object' && n.createdTs) ? n.createdTs : new Date().toISOString()
+      };
+    })
+    .filter(Boolean);
+
+  delete session.note;
+  if (cleaned.length > 0) {
+    session.notes = cleaned;
+  } else {
+    delete session.notes;
+  }
+  return cleaned;
+}
+
+function addSessionNoteToObject(session, noteText) {
+  if (!session) return null;
+  const cleaned = normalizeSessionNote(noteText);
+  if (!cleaned) return null;
+  const existing = getSessionNotes(session);
+  const newNote = { id: genId(), text: cleaned, createdTs: new Date().toISOString() };
+  setSessionNotesOnObject(session, [...existing, newNote]);
+  return newNote;
+}
+
+function updateSessionNoteOnObject(session, noteId, noteText) {
+  if (!session) return [];
+  const cleaned = normalizeSessionNote(noteText);
+  const existing = getSessionNotes(session);
+  const next = cleaned
+    ? existing.map(n => n.id === noteId ? { ...n, text: cleaned } : n)
+    : existing.filter(n => n.id !== noteId);
+  return setSessionNotesOnObject(session, next);
+}
+
+function deleteSessionNoteFromObject(session, noteId) {
+  if (!session) return [];
+  const existing = getSessionNotes(session);
+  return setSessionNotesOnObject(session, existing.filter(n => n.id !== noteId));
+}
+
+function applySessionNote(session, note) {
+  if (!session) return '';
+  const cleaned = normalizeSessionNote(note);
+  if (cleaned) {
+    setSessionNotesOnObject(session, [{ id: genId(), text: cleaned, createdTs: new Date().toISOString() }]);
+  } else {
+    setSessionNotesOnObject(session, []);
+  }
+  return cleaned;
+}
+
+async function addSessionNote(gameId, sessionId, noteText) {
+  const g = gameById(gameId);
+  if (!g || !g.sessions) return null;
+  const s = g.sessions.find(x => x.id === sessionId);
+  if (!s) return null;
+  const added = addSessionNoteToObject(s, noteText);
+  if (!added) return null;
+  await saveGames();
+  return added;
+}
+
+async function editSessionNote(gameId, sessionId, noteId, noteText) {
+  const g = gameById(gameId);
+  if (!g || !g.sessions) return null;
+  const s = g.sessions.find(x => x.id === sessionId);
+  if (!s) return null;
+  const updated = updateSessionNoteOnObject(s, noteId, noteText);
+  await saveGames();
+  return updated;
+}
+
+async function deleteSessionNote(gameId, sessionId, noteId) {
+  const g = gameById(gameId);
+  if (!g || !g.sessions) return null;
+  const s = g.sessions.find(x => x.id === sessionId);
+  if (!s) return null;
+  const remaining = deleteSessionNoteFromObject(s, noteId);
+  await saveGames();
+  return remaining;
+}
+
+async function clearSessionNotes(gameId, sessionId) {
+  const g = gameById(gameId);
+  if (!g || !g.sessions) return null;
+  const s = g.sessions.find(x => x.id === sessionId);
+  if (!s) return null;
+  setSessionNotesOnObject(s, []);
+  await saveGames();
+  return [];
+}
+
+async function updateSessionNote(gameId, sessionId, note) {
+  const g = gameById(gameId);
+  if (!g || !g.sessions) return null;
+  const s = g.sessions.find(x => x.id === sessionId);
+  if (!s) return null;
+  const cleaned = applySessionNote(s, note);
+  await saveGames();
+  return cleaned;
+}
+
 if (typeof module !== 'undefined') {
   module.exports = {
-    GAMES_KEY, STATE_KEY, SETTINGS_KEY, PALETTE,
+    GAMES_KEY, STATE_KEY, SETTINGS_KEY, PALETTE, MAX_SESSION_NOTE_LENGTH, MAX_MIN_SESSION_SECONDS,
     games, settings,
-    msToHMS, fmtDur, fmtShort, parseDurationInput, fmtSessionTime, todayKey, yesterdayKey, toLocalDateKey, genId,
+    msToHMS, fmtDur, fmtSessionDur, fmtDurFull, fmtShort, fmtCompactDuration, parseDurationInput, fmtSessionTime, todayKey, yesterdayKey, toLocalDateKey, genId,
     gameById, totalMs, todayMs, bestMs,
     filteredTotalMs, filteredTodayMs, filteredBestMs, filteredSessionCount,
     updateGameHltbData, unlinkGameHltbData,
     updateDlcHltbData, unlinkDlcHltbData,
+    normalizeSessionNote, getSessionNotes, setSessionNotesOnObject,
+    addSessionNoteToObject, updateSessionNoteOnObject, deleteSessionNoteFromObject,
+    applySessionNote, updateSessionNote, addSessionNote, editSessionNote, deleteSessionNote, clearSessionNotes,
+    getMinSessionDurationMs,
     resolveHltbImage, addDlc
   };
 }

@@ -2,6 +2,7 @@
 
 const afkSliderEl  = $('afkSlider'),    afkValEl  = $('afkVal');
 const altTabSliderEl = $('altTabSlider'), altTabValEl = $('altTabVal');
+const minSessionSliderEl = $('minSessionSlider'), minSessionValEl = $('minSessionVal');
 
 function fmtSec(v) {
   const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
@@ -9,9 +10,16 @@ function fmtSec(v) {
   return `${v}${dict.dur_sec}`;
 }
 
+function fmtMinSessionSec(v) {
+  if (v === 0) return settings.lang === 'tr' ? 'Kapalı' : 'Off';
+  return fmtCompactDuration(v * 1000);
+}
+
 function openSettingsModal() {
+  const minDurSec = settings.minSessionDuration !== undefined ? settings.minSessionDuration : 60;
   afkSliderEl.value    = settings.afkTimeout;    afkValEl.textContent    = fmtSec(settings.afkTimeout);
   altTabSliderEl.value = settings.altTabTimeout; altTabValEl.textContent = fmtSec(settings.altTabTimeout);
+  minSessionSliderEl.value = minDurSec;          minSessionValEl.textContent = fmtMinSessionSec(minDurSec);
   $('autoSaveCheckbox').checked = !!settings.autoSaveOnClose;
   $('startupCheckbox').checked = !!settings.startMinimized;
   $('autoLaunchOnGameCheckbox').checked = !!settings.autoLaunchOnGame;
@@ -47,7 +55,18 @@ altTabSliderEl.addEventListener('input', () => {
   altTabValEl.textContent = fmtSec(parseInt(altTabSliderEl.value));
 });
 
-function makeValEditable(valEl, sliderEl, maxVal) {
+minSessionSliderEl.addEventListener('input', () => {
+  if (!isManualChange) {
+    const val = parseInt(minSessionSliderEl.value) || 0;
+    const snapped = Math.round(val / 30) * 30;
+    if (snapped !== val) {
+      minSessionSliderEl.value = snapped;
+    }
+  }
+  minSessionValEl.textContent = fmtMinSessionSec(parseInt(minSessionSliderEl.value));
+});
+
+function makeValEditable(valEl, sliderEl, maxVal, formatter = fmtSec) {
   if (valEl.querySelector('input')) return;
   const currentVal = parseInt(sliderEl.value);
   valEl.style.borderBottom = 'none';
@@ -70,7 +89,7 @@ function makeValEditable(valEl, sliderEl, maxVal) {
     isManualChange = true;
     sliderEl.value = newVal;
     valEl.innerHTML = '';
-    valEl.textContent = fmtSec(newVal);
+    valEl.textContent = formatter(newVal);
     valEl.style.borderBottom = '';
     sliderEl.dispatchEvent(new Event('input'));
     isManualChange = false;
@@ -118,9 +137,11 @@ function bindSliderWheel(sliderEl, maxVal, step) {
 
 bindSliderWheel(afkSliderEl, 3600, 1);
 bindSliderWheel(altTabSliderEl, 600, 1);
+bindSliderWheel(minSessionSliderEl, 600, 1);
 
 afkValEl.addEventListener('click', () => makeValEditable(afkValEl, afkSliderEl, 3600));
 altTabValEl.addEventListener('click', () => makeValEditable(altTabValEl, altTabSliderEl, 600));
+minSessionValEl.addEventListener('click', () => makeValEditable(minSessionValEl, minSessionSliderEl, 600, fmtMinSessionSec));
 
 $('globalSettingsBtn').addEventListener('click', openSettingsModal);
 $('settingsClose').addEventListener('click',  () => $('settingsOverlay').classList.remove('open'));
@@ -129,6 +150,7 @@ $('settingsSave').addEventListener('click', () => {
   const oldLang = settings.lang;
   settings.afkTimeout    = parseInt(afkSliderEl.value);
   settings.altTabTimeout = parseInt(altTabSliderEl.value);
+  settings.minSessionDuration = Math.max(0, Math.min(600, parseInt(minSessionSliderEl.value) || 0));
   settings.autoSaveOnClose = $('autoSaveCheckbox').checked;
   settings.startMinimized = $('startupCheckbox').checked;
   settings.autoLaunchOnGame = $('autoLaunchOnGameCheckbox').checked;
@@ -165,6 +187,7 @@ $('resetSettingsBtn').addEventListener('click', () => {
     settings = {
       afkTimeout: 600,
       altTabTimeout: 120,
+      minSessionDuration: 60,
       autoSaveOnClose: true,
       startMinimized: false,
       autoLaunchOnGame: false,
@@ -176,6 +199,8 @@ $('resetSettingsBtn').addEventListener('click', () => {
     afkValEl.textContent = fmtSec(settings.afkTimeout);
     altTabSliderEl.value = settings.altTabTimeout;
     altTabValEl.textContent = fmtSec(settings.altTabTimeout);
+    minSessionSliderEl.value = settings.minSessionDuration;
+    minSessionValEl.textContent = fmtMinSessionSec(settings.minSessionDuration);
     $('autoSaveCheckbox').checked = !!settings.autoSaveOnClose;
     $('startupCheckbox').checked = !!settings.startMinimized;
     $('autoLaunchOnGameCheckbox').checked = !!settings.autoLaunchOnGame;
@@ -209,6 +234,7 @@ $('deleteAllDataBtn').addEventListener('click', () => {
     if (activeState) {
       await stopSession();
     }
+    const undoSnap = snapshotGames();
     games = [];
     await saveGames();
     selectedId = null;
@@ -216,7 +242,7 @@ $('deleteAllDataBtn').addEventListener('click', () => {
     $('welcomeScreen').classList.remove('hidden');
     renderSidebar();
     $('settingsOverlay').classList.remove('open');
-    toast(TRANSLATIONS[settings.lang || 'tr']?.toast_all_data_deleted || '🗑 All games and session history deleted');
+    showUndoToast(TRANSLATIONS[settings.lang || 'tr']?.toast_all_data_deleted || '🗑 All games and session history deleted', undoSnap);
   });
 });
 

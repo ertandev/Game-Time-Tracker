@@ -1000,7 +1000,7 @@ function updateDlcSelectCount() {
 }
 
 function getSessionTimeParts(s) {
-  if (!s.startTs) return { dateStr: '', startTime: '', endTime: null, endPrefix: null };
+  if (!s.startTs) return { dateStr: '', startTime: '', endTime: null, endPrefix: null, startTimeFull: '', endTimeFull: null };
   const startD = new Date(s.startTs);
   const lang = settings.lang || 'tr';
   const dict = TRANSLATIONS[lang] || TRANSLATIONS.tr;
@@ -1027,18 +1027,21 @@ function getSessionTimeParts(s) {
   }
   const startTime = startD.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   
+  const startTimeFull = startD.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   let endTime = null;
+  let endTimeFull = null;
   let endPrefix = null;
   if (endTs) {
     const endD = new Date(endTs);
     endTime = endD.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+    endTimeFull = endD.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     const endDateKey = toLocalDateKey(endD);
     if (startDateKey !== endDateKey) {
       endPrefix = endD.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
     }
   }
 
-  return { dateStr, startTime, endTime, endPrefix };
+  return { dateStr, startTime, endTime, endPrefix, startTimeFull, endTimeFull };
 }
 
 function renderSessionList() {
@@ -1178,11 +1181,56 @@ function renderSessionList() {
       </svg>
       <div class="s-time-range">${timeRangeInner}</div>
     `;
+    if (timeParts.startTimeFull) {
+      if (timeParts.endTimeFull) {
+        const endFullLabel = timeParts.endPrefix ? `${timeParts.endPrefix} ${timeParts.endTimeFull}` : timeParts.endTimeFull;
+        timeRow.dataset.tooltip = `${timeParts.startTimeFull} → ${endFullLabel}`;
+      } else {
+        timeRow.dataset.tooltip = timeParts.startTimeFull;
+      }
+    }
     info.appendChild(timeRow);
+
+    const sessionNotes = typeof getSessionNotes === 'function' ? getSessionNotes(s) : (s.note ? [{ id: 'legacy-note', text: s.note }] : []);
+    if (sessionNotes.length > 0) {
+      const notesList = document.createElement('div');
+      notesList.className = 's-notes-list';
+      sessionNotes.forEach(noteItem => {
+        const noteRow = document.createElement('div');
+        noteRow.className = 's-note-row';
+        noteRow.dataset.tooltipKey = 'tt_session_note';
+        noteRow.innerHTML = `
+          <svg class="s-note-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+          </svg>`;
+        const noteText = document.createElement('span');
+        noteText.className = 's-note-text';
+        noteText.textContent = noteItem.text;
+        noteRow.appendChild(noteText);
+        if (!isMultiSelectMode) {
+          noteRow.addEventListener('click', e => {
+            e.stopPropagation();
+            if (typeof openSessionNoteModal === 'function') {
+              openSessionNoteModal(s, noteItem.id);
+            } else if (typeof window.openSessionNoteModal === 'function') {
+              window.openSessionNoteModal(s, noteItem.id);
+            }
+          });
+        }
+        notesList.appendChild(noteRow);
+      });
+      info.appendChild(notesList);
+    }
     
     const dur = document.createElement('div');
     dur.className = 's-dur';
-    dur.textContent = fmtDur(s.durationMs);
+    dur.textContent = fmtSessionDur(s.durationMs);
+    if (Math.max(0, s.durationMs || 0) >= 60000) {
+      dur.dataset.tooltip = fmtDurFull(s.durationMs);
+    }
     
     const del = document.createElement('button');
     del.className = 's-del';
@@ -1199,10 +1247,36 @@ function renderSessionList() {
       showConfirm(dict.confirm_delete_session_title, dict.confirm_delete_session_text, ()=>{
         const gi=games.findIndex(x=>x.id===selectedId);
         if(gi<0) return;
+        const undoSnap = snapshotGames();
         games[gi].sessions=games[gi].sessions.filter(x=>x.id!==s.id);
         saveGames(); renderSessionList(); renderStats(); renderSidebar();
-        toast(dict.toast_session_deleted);
+        showUndoToast(dict.toast_session_deleted, undoSnap);
       });
+    });
+
+    const noteBtn = document.createElement('button');
+    noteBtn.className = 's-note-btn' + (sessionNotes.length > 0 ? ' has-note' : '');
+    noteBtn.dataset.tooltipKey = 'tt_session_note';
+    noteBtn.innerHTML = `
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+        <polyline points="14 2 14 8 20 8"></polyline>
+        <line x1="16" y1="13" x2="8" y2="13"></line>
+        <line x1="16" y1="17" x2="8" y2="17"></line>
+      </svg>`;
+    if (sessionNotes.length > 1) {
+      const countBadge = document.createElement('span');
+      countBadge.className = 's-note-count';
+      countBadge.textContent = String(sessionNotes.length);
+      noteBtn.appendChild(countBadge);
+    }
+    noteBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      if (typeof openSessionNoteModal === 'function') {
+        openSessionNoteModal(s);
+      } else if (typeof window.openSessionNoteModal === 'function') {
+        window.openSessionNoteModal(s);
+      }
     });
 
     const edit = document.createElement('button');
@@ -1249,6 +1323,7 @@ function renderSessionList() {
     if (!isMultiSelectMode) {
       const actions = document.createElement('div');
       actions.className = 's-actions';
+      actions.appendChild(noteBtn);
       actions.appendChild(edit);
       actions.appendChild(del);
       div.appendChild(actions);
@@ -1396,6 +1471,7 @@ function renderDlcSection() {
             return;
           }
           showConfirm(dict.confirm_delete_dlc_title, dict.confirm_delete_dlc_text, async () => {
+            const undoSnap = snapshotGames();
             await deleteDlc(g.id, d.id);
             if (sessionFilterTab === d.id) {
               sessionFilterTab = 'overall';
@@ -1404,7 +1480,7 @@ function renderDlcSection() {
             renderSessionList();
             renderStats();
             renderSidebar();
-            toast(dict.toast_dlc_deleted);
+            showUndoToast(dict.toast_dlc_deleted, undoSnap);
           });
         });
         item.appendChild(del);
@@ -2334,11 +2410,12 @@ async function handleRenameGame(g) {
 async function handleClearSessions(g) {
   const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
   showConfirm(dict.confirm_clear_sessions_title, dict.confirm_clear_sessions_text.replace('COUNT', g.sessions.length), async () => {
+    const undoSnap = snapshotGames();
     await clearGameSessions(g.id);
     renderSessionList();
     renderStats();
     renderSidebar();
-    toast(dict.toast_sessions_cleared);
+    showUndoToast(dict.toast_sessions_cleared, undoSnap);
   });
 }
 
@@ -2348,6 +2425,8 @@ async function handleDeleteGame(g) {
     if (activeGameId === g.id) {
       stopSession();
     }
+    const undoSnap = snapshotGames();
+    const wasSelected = selectedId === g.id;
     games = games.filter(x => x.id !== g.id);
     await saveGames();
     if (selectedId === g.id) {
@@ -2356,6 +2435,6 @@ async function handleDeleteGame(g) {
       $('welcomeScreen').classList.remove('hidden');
     }
     renderSidebar();
-    toast(dict.toast_game_deleted);
+    showUndoToast(dict.toast_game_deleted, undoSnap, wasSelected ? { reselectId: g.id } : {});
   });
 }

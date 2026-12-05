@@ -376,6 +376,15 @@
           <p class="setting-hint" data-i18n="settings_autosave_hint">İşaretli ise, oyun kapandığında oturum sonlandırılır ve kaydedilir. İşaretsiz ise, oturum sadece duraklatılır.</p>
         </div>
 
+        <div class="form-group">
+          <label data-i18n="settings_min_session_label">Minimum oturum kaydetme süresi</label>
+          <div class="setting-control">
+            <input type="range" id="minSessionSlider" min="0" max="600" step="1" value="60" />
+            <span class="setting-val" id="minSessionVal">1dk</span>
+          </div>
+          <p class="setting-hint" data-i18n="settings_min_session_hint">Bu süreden kısa oturumlar geçmişe kaydedilmez (en fazla 10 dk). <strong>0 = kapalı</strong></p>
+        </div>
+
         <div class="settings-section-title" data-i18n="settings_section_system">Sistem</div>
         <div class="form-group">
           <label class="checkbox-label">
@@ -642,6 +651,15 @@
             <!-- Dynamic options -->
           </select>
         </div>
+
+        <div class="form-group">
+          <div class="session-note-label-row">
+            <label for="newSessionNote" data-i18n="session_note_label">Not (Opsiyonel)</label>
+            <span class="session-note-counter" id="newSessionNoteCounter">0 / 300</span>
+          </div>
+          <textarea id="newSessionNote" class="form-input session-note-textarea" rows="2" maxlength="300" placeholder="Bu oturum hakkında kısa bir not ekle..." data-i18n-placeholder="session_note_placeholder"></textarea>
+          <p class="setting-hint" id="newSessionNoteHint" style="display: none;"></p>
+        </div>
       </div>
 
       <div class="modal-actions">
@@ -672,6 +690,40 @@
       <div class="dialog-actions modal-actions">
         <button class="dialog-btn dialog-btn-cancel btn-modal-cancel" id="confirmCancel" data-i18n="cancel">İptal</button>
         <button class="dialog-btn dialog-btn-confirm btn-modal-confirm" id="confirmOk" data-i18n="yes">Evet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== QUICK SESSION NOTE MODAL ===== -->
+  <div class="overlay modal-dialog-overlay" id="sessionNoteOverlay">
+    <div class="modal-box modal-dialog-box prompt-dialog-box session-note-dialog-box">
+      <div class="dialog-glow-ambient"></div>
+      <div class="dialog-accent-bar"></div>
+      <div class="dialog-icon-wrapper">
+        <div class="dialog-icon-badge badge-accent">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+          </svg>
+        </div>
+      </div>
+      <div class="dialog-content">
+        <h3 class="dialog-title" id="sessionNoteModalTitle" data-i18n="session_note_modal_title">Oturum Notları</h3>
+        <div class="session-notes-modal-list" id="sessionNotesModalList"></div>
+        <div class="form-group dialog-input-group" style="margin-top: 14px; text-align: left;">
+          <div class="session-note-label-row">
+            <label id="sessionNoteInputLabel" for="sessionNoteInput" style="font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 0; font-weight: 600;" data-i18n="session_note_add_label">Yeni Not Ekle</label>
+            <span class="session-note-counter" id="sessionNoteCounter">0 / 300</span>
+          </div>
+          <textarea id="sessionNoteInput" class="form-input session-note-textarea" rows="3" maxlength="300" placeholder="Bu oturum hakkında kısa bir not ekle..." data-i18n-placeholder="session_note_placeholder" style="margin-top: 6px;"></textarea>
+        </div>
+      </div>
+      <div class="dialog-actions modal-actions" style="margin-top: 18px;">
+        <button class="dialog-btn dialog-btn-cancel dialog-btn-danger-subtle btn-modal-cancel" id="sessionNoteClear" style="margin-right: auto; display: none;" data-i18n="session_note_clear">Tümünü Sil</button>
+        <button class="dialog-btn dialog-btn-cancel btn-modal-cancel" id="sessionNoteCancel" data-i18n="session_note_close_btn">Kapat</button>
+        <button class="dialog-btn dialog-btn-confirm btn-modal-confirm" id="sessionNoteSave" data-i18n="session_note_add_btn">Not Ekle</button>
       </div>
     </div>
   </div>
@@ -740,6 +792,19 @@
 
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
+
+  <!-- UNDO TOAST (Geri Al) -->
+  <div class="undo-toast" id="undoToast" role="status" aria-live="polite">
+    <span class="undo-toast-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+    </span>
+    <span class="undo-toast-msg" id="undoToastMsg"></span>
+    <button type="button" class="undo-toast-btn" id="undoToastBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+      <span id="undoToastBtnLabel" data-i18n="undo">Geri Al</span>
+    </button>
+    <div class="undo-toast-progress"><div class="undo-toast-bar" id="undoToastBar"></div></div>
+  </div>
 
   <!-- CUSTOM CONTEXT MENU -->
   <div id="gameContextMenu" class="custom-context-menu hidden">
