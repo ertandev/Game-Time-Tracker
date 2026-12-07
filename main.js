@@ -160,6 +160,8 @@ using System.Runtime.InteropServices;
 public class WinHelper {
   [DllImport(\"user32.dll\")] public static extern IntPtr GetForegroundWindow();
   [DllImport(\"user32.dll\")] public static extern int GetWindowThreadProcessId(IntPtr h, out int pid);
+  [DllImport(\"user32.dll\")] public static extern bool IsIconic(IntPtr hWnd);
+  [DllImport(\"user32.dll\")] public static extern bool IsWindowVisible(IntPtr hWnd);
   [DllImport(\"user32.dll\")] static extern bool GetLastInputInfo(ref LASTINPUTINFO p);
   [StructLayout(LayoutKind.Sequential)] struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
   
@@ -180,6 +182,7 @@ public class WinHelper {
   
   public static string GetActiveProcessName() {
     IntPtr hwnd = GetForegroundWindow();
+    if (hwnd == IntPtr.Zero || IsIconic(hwnd) || !IsWindowVisible(hwnd)) return "";
     int pid = 0;
     GetWindowThreadProcessId(hwnd, out pid);
     if (pid == 0) return "";

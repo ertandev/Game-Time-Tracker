@@ -20,7 +20,8 @@ const PALETTE = [
 let games        = [];   // [{id,name,exe,color,sessions:[]}]
 let settings = {
   afkTimeout: 600,
-  altTabTimeout: 120,
+  altTabEnabled: true,
+  altTabTimeout: 30,
   minSessionDuration: 60,
   autoSaveOnClose: true,
   startMinimized: false,
@@ -40,6 +41,7 @@ let scanSelectedExe  = null;
 let scanSelectedName = null;
 let scanSelectedPath = null;
 let lastGameFocusedMs = 0;
+let runningMsAtLastFocus = 0;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 const $  = id => document.getElementById(id);
@@ -339,7 +341,29 @@ async function loadSettings() {
     } catch {}
   }
   if (s) {
-    settings = { afkTimeout: 600, altTabTimeout: 120, minSessionDuration: 60, autoSaveOnClose: true, startMinimized: false, autoLaunchOnGame: false, closeToTray: true, sidebarCollapsed: false, sidebarWidth: 240, lang: navigator.language.startsWith('tr') ? 'tr' : 'en', ...s };
+    const hasLegacyAltTab = s.altTabEnabled === undefined;
+    const rawAltTabSec = s.altTabTimeout !== undefined ? parseInt(s.altTabTimeout, 10) : 30;
+    const validAltTabSec = Number.isFinite(rawAltTabSec) ? Math.max(0, Math.min(600, rawAltTabSec)) : 30;
+    const migratedAltTabEnabled = hasLegacyAltTab
+      ? (s.altTabTimeout === undefined ? true : validAltTabSec > 0)
+      : !!s.altTabEnabled;
+    const migratedAltTabTimeout = (hasLegacyAltTab && validAltTabSec === 0) ? 30 : validAltTabSec;
+    settings = {
+      afkTimeout: 600,
+      altTabEnabled: true,
+      altTabTimeout: 30,
+      minSessionDuration: 60,
+      autoSaveOnClose: true,
+      startMinimized: false,
+      autoLaunchOnGame: false,
+      closeToTray: true,
+      sidebarCollapsed: false,
+      sidebarWidth: 240,
+      lang: navigator.language.startsWith('tr') ? 'tr' : 'en',
+      ...s,
+      altTabEnabled: migratedAltTabEnabled,
+      altTabTimeout: migratedAltTabTimeout
+    };
   }
   if (isElectron) {
     window.electronAPI.setCloseToTray(settings.closeToTray !== false);

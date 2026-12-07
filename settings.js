@@ -10,15 +10,33 @@ function fmtSec(v) {
   return `${v}${dict.dur_sec}`;
 }
 
+function fmtAltTabSec(v) {
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  if (v === 0) return dict.setting_instant || (settings.lang === 'tr' ? 'Anında' : 'Instant');
+  return `${v}${dict.dur_sec}`;
+}
+
 function fmtMinSessionSec(v) {
   if (v === 0) return settings.lang === 'tr' ? 'Kapalı' : 'Off';
   return fmtCompactDuration(v * 1000);
 }
 
+function syncAltTabControlsState() {
+  const enabled = $('altTabEnabledCheckbox').checked;
+  const group = $('altTabToleranceGroup');
+  if (group) group.classList.toggle('is-disabled', !enabled);
+  altTabSliderEl.disabled = !enabled;
+}
+
 function openSettingsModal() {
   const minDurSec = settings.minSessionDuration !== undefined ? settings.minSessionDuration : 60;
+  const altTabEnabled = settings.altTabEnabled !== undefined
+    ? !!settings.altTabEnabled
+    : settings.altTabTimeout > 0;
   afkSliderEl.value    = settings.afkTimeout;    afkValEl.textContent    = fmtSec(settings.afkTimeout);
-  altTabSliderEl.value = settings.altTabTimeout; altTabValEl.textContent = fmtSec(settings.altTabTimeout);
+  $('altTabEnabledCheckbox').checked = altTabEnabled;
+  altTabSliderEl.value = settings.altTabTimeout; altTabValEl.textContent = fmtAltTabSec(settings.altTabTimeout);
+  syncAltTabControlsState();
   minSessionSliderEl.value = minDurSec;          minSessionValEl.textContent = fmtMinSessionSec(minDurSec);
   $('autoSaveCheckbox').checked = !!settings.autoSaveOnClose;
   $('startupCheckbox').checked = !!settings.startMinimized;
@@ -44,15 +62,17 @@ afkSliderEl.addEventListener('input', () => {
   afkValEl.textContent = fmtSec(parseInt(afkSliderEl.value));
 });
 
+$('altTabEnabledCheckbox').addEventListener('change', syncAltTabControlsState);
+
 altTabSliderEl.addEventListener('input', () => {
   if (!isManualChange) {
     const val = parseInt(altTabSliderEl.value) || 0;
-    const snapped = Math.round(val / 15) * 15;
+    const snapped = Math.round(val / 5) * 5;
     if (snapped !== val) {
       altTabSliderEl.value = snapped;
     }
   }
-  altTabValEl.textContent = fmtSec(parseInt(altTabSliderEl.value));
+  altTabValEl.textContent = fmtAltTabSec(parseInt(altTabSliderEl.value));
 });
 
 minSessionSliderEl.addEventListener('input', () => {
@@ -121,6 +141,7 @@ function makeValEditable(valEl, sliderEl, maxVal, formatter = fmtSec) {
 // Add mouse wheel adjust support for range sliders while preventing page scroll
 function bindSliderWheel(sliderEl, maxVal, step) {
   sliderEl.addEventListener('wheel', e => {
+    if (sliderEl.disabled) return;
     e.preventDefault();
     let val = parseInt(sliderEl.value) || 0;
     if (e.deltaY < 0) {
@@ -140,7 +161,10 @@ bindSliderWheel(altTabSliderEl, 600, 1);
 bindSliderWheel(minSessionSliderEl, 600, 1);
 
 afkValEl.addEventListener('click', () => makeValEditable(afkValEl, afkSliderEl, 3600));
-altTabValEl.addEventListener('click', () => makeValEditable(altTabValEl, altTabSliderEl, 600));
+altTabValEl.addEventListener('click', () => {
+  if (!$('altTabEnabledCheckbox').checked) return;
+  makeValEditable(altTabValEl, altTabSliderEl, 600, fmtAltTabSec);
+});
 minSessionValEl.addEventListener('click', () => makeValEditable(minSessionValEl, minSessionSliderEl, 600, fmtMinSessionSec));
 
 $('globalSettingsBtn').addEventListener('click', openSettingsModal);
@@ -149,7 +173,8 @@ $('settingsCancel').addEventListener('click', () => $('settingsOverlay').classLi
 $('settingsSave').addEventListener('click', () => {
   const oldLang = settings.lang;
   settings.afkTimeout    = parseInt(afkSliderEl.value);
-  settings.altTabTimeout = parseInt(altTabSliderEl.value);
+  settings.altTabEnabled = $('altTabEnabledCheckbox').checked;
+  settings.altTabTimeout = Math.max(0, Math.min(600, parseInt(altTabSliderEl.value) || 0));
   settings.minSessionDuration = Math.max(0, Math.min(600, parseInt(minSessionSliderEl.value) || 0));
   settings.autoSaveOnClose = $('autoSaveCheckbox').checked;
   settings.startMinimized = $('startupCheckbox').checked;
@@ -186,7 +211,8 @@ $('resetSettingsBtn').addEventListener('click', () => {
   showConfirm(dict.confirm_reset_settings_title, dict.confirm_reset_settings_text, () => {
     settings = {
       afkTimeout: 600,
-      altTabTimeout: 120,
+      altTabEnabled: true,
+      altTabTimeout: 30,
       minSessionDuration: 60,
       autoSaveOnClose: true,
       startMinimized: false,
@@ -199,8 +225,10 @@ $('resetSettingsBtn').addEventListener('click', () => {
     saveSettings();
     afkSliderEl.value = settings.afkTimeout;
     afkValEl.textContent = fmtSec(settings.afkTimeout);
+    $('altTabEnabledCheckbox').checked = !!settings.altTabEnabled;
     altTabSliderEl.value = settings.altTabTimeout;
-    altTabValEl.textContent = fmtSec(settings.altTabTimeout);
+    altTabValEl.textContent = fmtAltTabSec(settings.altTabTimeout);
+    syncAltTabControlsState();
     minSessionSliderEl.value = settings.minSessionDuration;
     minSessionValEl.textContent = fmtMinSessionSec(settings.minSessionDuration);
     $('autoSaveCheckbox').checked = !!settings.autoSaveOnClose;

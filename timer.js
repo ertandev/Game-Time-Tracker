@@ -177,10 +177,19 @@ function updateInact(show, pct, label) {
   }
 }
 
-function doAutoPause() {
+function doAutoPause(rollbackMs = 0, reason = null) {
   if (!activeState || activeState.isPaused || activeState.isAutoPaused) return;
-  activeState.isAutoPaused = true; activeState.lastTickTs = null;
-  clearInact(); renderControls(); renderTimer(); renderStatusPill();
+  if (rollbackMs > 0 && activeState.runningMs > 0) {
+    const deduct = Math.min(activeState.runningMs, Math.floor(rollbackMs));
+    activeState.runningMs = Math.max(0, activeState.runningMs - deduct);
+    const startMs = activeState.startTs ? new Date(activeState.startTs).getTime() : 0;
+    const adjustedTs = Math.max(startMs, Date.now() - deduct);
+    activeState.lastActiveTs = new Date(adjustedTs).toISOString();
+  }
+  activeState.isAutoPaused = true;
+  activeState.autoPauseReason = reason;
+  activeState.lastTickTs = null;
+  clearInact(); renderControls(); renderTimer(); renderStatusPill(); renderSidebar();
   syncTrayStatus();
   saveState();
 }
@@ -188,7 +197,7 @@ function doAutoPause() {
 // ─── Window Status Handler ─────────────────────────────────────────────────
 // İki bağımsız kural:
 //  1) Oyun foreground + N saniye input yok  → AFK pause
-//  2) Oyun alt-tab'da N saniye              → alt-tab pause
+//  2) Oyun alt-tab'da N saniye              → alt-tab pause (tolerans süresi geri düşülür)
 function onWinStatus({ procName, idleMs }) {
   if (!activeState || activeState.isPaused) return;
 
@@ -205,7 +214,7 @@ function onWinStatus({ procName, idleMs }) {
     const th = settings.afkTimeout * 1000;
     if (!th) { updateInact(false); return; }
     if (idleMs >= th) {
-      if (!activeState.isAutoPaused) { doAutoPause(); toast(dict.toast_afk_paused); }
+      if (!activeState.isAutoPaused) { doAutoPause(0, 'afk'); toast(dict.toast_afk_paused); }
     } else {
       if (activeState.isAutoPaused) resumeSession();
       const pct = Math.max(0, 100 - (idleMs / th) * 100);
@@ -222,16 +231,21 @@ function onWinStatus({ procName, idleMs }) {
   // olabilir (korsan/crack oyunlar vs.), sadece AFK kontrolü yap.
   // Otomatik algılanan session (detected=true): hem AFK hem alt-tab kontrolü yap.
   const isAutoSession = !!activeState.detected || (g && !!g.path);
-
-  const afkTh = settings.afkTimeout * 1000;
+  const altTabEnabled = settings.altTabEnabled !== undefined
+    ? !!settings.altTabEnabled
+    : (settings.altTabTimeout > 0);
+  const altTh = Math.max(0, (Number(settings.altTabTimeout) || 0) * 1000);
+  const afkTh = Math.max(0, (Number(settings.afkTimeout) || 0) * 1000);
+  const isAfkNow = afkTh > 0 && idleMs >= afkTh;
 
   // Handle resuming from auto-pause, or early exit if still paused/AFK
   if (activeState.isAutoPaused) {
-    if (gameFg) {
+    if (gameFg && !isAfkNow) {
       lastGameFocusedMs = Date.now();
+      runningMsAtLastFocus = activeState.runningMs;
       resumeSession();
       toast(dict.toast_returned_resumed);
-    } else if (!isAutoSession && afkTh > 0 && idleMs < afkTh) {
+    } else if ((!isAutoSession || !altTabEnabled) && !isAfkNow && activeState.autoPauseReason !== 'alttab') {
       resumeSession();
     } else {
       updateInact(false);
@@ -240,12 +254,13 @@ function onWinStatus({ procName, idleMs }) {
   }
 
   if (gameFg) {
-    // Oyun ön planda — alt-tab timer'ını sıfırla
+    // Oyun ön planda — alt-tab timer'ını ve referans süresini sıfırla
     lastGameFocusedMs = Date.now();
+    runningMsAtLastFocus = activeState.runningMs;
 
     // Kural 1: Oyun içi AFK (input yoksa)
-    if (afkTh > 0 && idleMs >= afkTh) {
-      doAutoPause();
+    if (isAfkNow) {
+      doAutoPause(0, 'afk');
       toast(dict.toast_ingame_afk_paused);
     } else if (afkTh > 0) {
       const pct = Math.max(0, 100 - (idleMs / afkTh) * 100);
@@ -253,10 +268,12 @@ function onWinStatus({ procName, idleMs }) {
     } else {
       updateInact(false);
     }
-  } else if (!isAutoSession) {
-    // Manuel session + foreground eşleşmiyor → sadece AFK kontrolü
-    if (afkTh > 0 && idleMs >= afkTh) {
-      doAutoPause();
+  } else if (!isAutoSession || !altTabEnabled) {
+    // Manuel session veya Alt-Tab duraklatması kapalı → arka planda sadece AFK kontrolü
+    lastGameFocusedMs = Date.now();
+    runningMsAtLastFocus = activeState.runningMs;
+    if (isAfkNow) {
+      doAutoPause(0, 'afk');
       toast(dict.toast_afk_paused);
     } else if (afkTh > 0) {
       const pct = Math.max(0, 100 - (idleMs / afkTh) * 100);
@@ -265,18 +282,21 @@ function onWinStatus({ procName, idleMs }) {
       updateInact(false);
     }
   } else {
-    // Otomatik session + oyun arka planda (alt-tab)
-    const altTh = settings.altTabTimeout * 1000;
+    // Otomatik session + Alt-Tab duraklatması açık + oyun arka planda
     const outMs = Date.now() - lastGameFocusedMs;
 
-    if (altTh > 0 && outMs >= altTh) {
-      doAutoPause();
+    if (altTh === 0 || outMs >= altTh) {
+      const addedWhileBg = Math.max(0, activeState.runningMs - runningMsAtLastFocus);
+      const maxRollback = altTh + 1500;
+      const rollbackMs = Math.min(addedWhileBg, outMs, maxRollback);
+      doAutoPause(rollbackMs, 'alttab');
       toast(dict.toast_alttab_paused);
-    } else if (altTh > 0) {
+    } else if (isAfkNow) {
+      doAutoPause(0, 'afk');
+      toast(dict.toast_afk_paused);
+    } else {
       const pct = Math.max(0, 100 - (outMs / altTh) * 100);
       updateInact(true, pct.toFixed(1), dict.inact_alttab_time);
-    } else {
-      updateInact(false);
     }
   }
 }
@@ -319,8 +339,9 @@ function startSession(gameId) {
     saveGames();
   }
   activeGameId = gameId;
-  activeState  = { startTs: new Date().toISOString(), lastActiveTs: new Date().toISOString(), runningMs:0, isPaused:false, isAutoPaused:false, lastTickTs: Date.now() };
+  activeState  = { startTs: new Date().toISOString(), lastActiveTs: new Date().toISOString(), runningMs:0, isPaused:false, isAutoPaused:false, autoPauseReason:null, lastTickTs: Date.now() };
   lastGameFocusedMs = Date.now();
+  runningMsAtLastFocus = 0;
   startTicking();
   renderControls(); renderTimer(); renderStatusPill(); renderGameHeader();
   renderSidebar(); saveState();
@@ -331,16 +352,17 @@ function startSession(gameId) {
 }
 function pauseSession() {
   if(!activeState||activeState.isPaused) return;
-  activeState.isPaused=true; activeState.lastTickTs=null;
+  activeState.isPaused=true; activeState.autoPauseReason=null; activeState.lastTickTs=null;
   clearInact(); renderControls(); renderTimer(); renderStatusPill();
   syncTrayStatus();
   saveState();
 }
 function resumeSession() {
   if(!activeState||(!activeState.isPaused&&!activeState.isAutoPaused)) return;
-  activeState.isPaused=false; activeState.isAutoPaused=false; activeState.lastTickTs=Date.now();
+  activeState.isPaused=false; activeState.isAutoPaused=false; activeState.autoPauseReason=null; activeState.lastTickTs=Date.now();
   activeState.lastActiveTs = new Date().toISOString();
   lastGameFocusedMs = Date.now();
+  runningMsAtLastFocus = activeState.runningMs;
   renderControls(); renderTimer(); renderStatusPill();
   syncTrayStatus();
   saveState();

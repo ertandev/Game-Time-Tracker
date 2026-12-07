@@ -811,6 +811,7 @@ input[type=range]::-webkit-slider-thumb:hover{
   margin: 0;
 }
 .setting-hint{font-size:.7rem;color:var(--muted);margin-top:7px;line-height:1.4}
+.form-group.is-disabled{opacity:.42;pointer-events:none;transition:opacity .18s ease}
 .settings-section-title{font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:var(--accent);margin:16px 0 10px;padding-bottom:6px;border-bottom:1px solid hsl(162,100%,50%,0.15)}
 .btn-save-settings{margin-top:14px;background:linear-gradient(135deg,var(--accent-dim),var(--accent));color:hsl(220,20%,8%);border:none;border-radius:var(--r);padding:8px 20px;font-family:var(--fd);font-size:.7rem;font-weight:700;letter-spacing:.1em;cursor:pointer;transition:all .2s;box-shadow:0 3px 12px var(--accent-glow)}
 .btn-save-settings:hover{transform:translateY(-1px)}
