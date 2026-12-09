@@ -2219,6 +2219,9 @@ input[type=range]::-webkit-slider-thumb:hover{
   padding:0 20px;pointer-events:none;z-index:10001;
   transition:left .24s cubic-bezier(0.16, 1, 0.3, 1);
 }
+body:has(.overlay.open:not(.color-picker-overlay)) .toast-stack{
+  left:0;
+}
 .toast-list{
   display:flex;flex-direction:column;align-items:center;gap:8px;
   width:100%;pointer-events:none;
