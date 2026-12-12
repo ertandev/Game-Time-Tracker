@@ -245,6 +245,52 @@ function toggleOverlayFromMain() {
   }
 }
 
+function acceleratorToWin32Hotkey(accelerator) {
+  if (typeof accelerator !== 'string') return null;
+  const parts = accelerator.split('+').map(p => p.trim()).filter(Boolean);
+  let ctrl = 0, alt = 0, shift = 0, vk = 0;
+  const VK_MAP = {
+    Space: 32, Tab: 9, Enter: 13, Backspace: 8, Escape: 27,
+    PageUp: 33, PageDown: 34, End: 35, Home: 36,
+    Left: 37, Up: 38, Right: 39, Down: 40,
+    PrintScreen: 44, Insert: 45, Delete: 46, Pause: 19, ScrollLock: 145,
+    nummult: 106, numadd: 107, numsub: 109, numdec: 110, numdiv: 111,
+    ';': 186, '=': 187, ',': 188, '-': 189, '.': 190, '/': 191,
+    '`': 192, '[': 219, '\\': 220, ']': 221, "'": 222
+  };
+  for (const p of parts) {
+    const low = p.toLowerCase();
+    if (low === 'commandorcontrol' || low === 'ctrl' || low === 'control') ctrl = 1;
+    else if (low === 'alt' || low === 'option') alt = 1;
+    else if (low === 'shift') shift = 1;
+    else if (/^[a-z]$/i.test(p)) vk = p.toUpperCase().charCodeAt(0);
+    else if (/^[0-9]$/.test(p)) vk = p.charCodeAt(0);
+    else if (/^f([1-9]|1[0-2])$/i.test(p)) vk = 111 + parseInt(p.slice(1), 10);
+    else if (/^num([0-9])$/i.test(p)) vk = 96 + parseInt(p.slice(3), 10);
+    else if (VK_MAP[p]) vk = VK_MAP[p];
+    else if (VK_MAP[low]) vk = VK_MAP[low];
+  }
+  return vk > 0 ? { ctrl, alt, shift, vk } : null;
+}
+
+function sendHotkeyToIdleWatcher() {
+  if (!idleProcess || !idleProcess.stdin || idleProcess.killed) return;
+  try {
+    if (!overlayConfig.hotkeyEnabled || overlayHotkeySuspended) {
+      idleProcess.stdin.write('HOTKEY:off\n');
+      return;
+    }
+    const check = validateOverlayShortcut(overlayConfig.hotkey);
+    const accel = check.valid ? check.normalized : DEFAULT_OVERLAY_HOTKEY;
+    const winKey = acceleratorToWin32Hotkey(accel);
+    if (winKey) {
+      idleProcess.stdin.write(`HOTKEY:${winKey.ctrl},${winKey.alt},${winKey.shift},${winKey.vk}\n`);
+    } else {
+      idleProcess.stdin.write('HOTKEY:off\n');
+    }
+  } catch {}
+}
+
 function syncOverlayShortcut() {
   if (registeredOverlayHotkey) {
     try {
@@ -252,12 +298,22 @@ function syncOverlayShortcut() {
     } catch {}
     registeredOverlayHotkey = null;
   }
+  sendHotkeyToIdleWatcher();
+
   if (!overlayConfig.hotkeyEnabled || overlayHotkeySuspended) {
     return { ok: true, registered: false };
   }
 
   const check = validateOverlayShortcut(overlayConfig.hotkey);
   const accel = check.valid ? check.normalized : DEFAULT_OVERLAY_HOTKEY;
+
+  // On Windows, WH_KEYBOARD_LL in idleProcess handles global hotkeys reliably even inside games
+  if (process.platform === 'win32' && idleProcess && !idleProcess.killed) {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('overlay-shortcut-status', { ok: true, accelerator: accel });
+    }
+    return { ok: true, registered: true, accelerator: accel };
+  }
 
   try {
     const ok = globalShortcut.register(accel, () => {
@@ -361,6 +417,7 @@ const PS_WATCHER = `
 Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
+using System.Threading;
 public class WinHelper {
   [DllImport(\"user32.dll\")] public static extern IntPtr GetForegroundWindow();
   [DllImport(\"user32.dll\")] public static extern int GetWindowThreadProcessId(IntPtr h, out int pid);
@@ -378,6 +435,95 @@ public class WinHelper {
   [DllImport(\"kernel32.dll\", SetLastError = true)]
   [return: MarshalAs(UnmanagedType.Bool)]
   public static extern bool CloseHandle(IntPtr hObject);
+
+  private delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);
+  [DllImport(\"user32.dll\", SetLastError = true)]
+  private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelKeyboardProc lpfn, IntPtr hMod, uint dwThreadId);
+  [DllImport(\"user32.dll\", SetLastError = true)]
+  private static extern bool UnhookWindowsHookEx(IntPtr hhk);
+  [DllImport(\"user32.dll\")]
+  private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+  [DllImport(\"kernel32.dll\", CharSet = CharSet.Auto)]
+  private static extern IntPtr GetModuleHandle(string lpModuleName);
+  [DllImport(\"user32.dll\")]
+  private static extern short GetAsyncKeyState(int vKey);
+  [StructLayout(LayoutKind.Sequential)]
+  private struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam; public IntPtr lParam; public uint time; public int ptX; public int ptY; }
+  [DllImport(\"user32.dll\")]
+  private static extern int GetMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
+  [DllImport(\"user32.dll\")]
+  private static extern bool TranslateMessage(ref MSG lpMsg);
+  [DllImport(\"user32.dll\")]
+  private static extern IntPtr DispatchMessage(ref MSG lpMsg);
+
+  private static IntPtr _hookId = IntPtr.Zero;
+  private static LowLevelKeyboardProc _proc = HookCallback;
+  private static volatile int _targetVk = 0;
+  private static volatile bool _needCtrl = false;
+  private static volatile bool _needAlt = false;
+  private static volatile bool _needShift = false;
+  private static int _lastTriggerTick = 0;
+
+  public static void StartHotkeyWatcher() {
+    var hookThread = new Thread(() => {
+      _hookId = SetWindowsHookEx(13, _proc, GetModuleHandle(null), 0);
+      MSG msg;
+      while (GetMessage(out msg, IntPtr.Zero, 0, 0) > 0) {
+        TranslateMessage(ref msg);
+        DispatchMessage(ref msg);
+      }
+      if (_hookId != IntPtr.Zero) UnhookWindowsHookEx(_hookId);
+    });
+    hookThread.IsBackground = true;
+    hookThread.Start();
+
+    var stdinThread = new Thread(() => {
+      try {
+        string line;
+        while ((line = Console.ReadLine()) != null) {
+          line = line.Trim();
+          if (line == \"HOTKEY:off\") {
+            _targetVk = 0;
+          } else if (line.StartsWith(\"HOTKEY:\")) {
+            var parts = line.Substring(7).Split(',');
+            if (parts.Length == 4) {
+              int vk;
+              if (int.TryParse(parts[3], out vk) && vk > 0) {
+                _needCtrl = parts[0] == \"1\";
+                _needAlt = parts[1] == \"1\";
+                _needShift = parts[2] == \"1\";
+                _targetVk = vk;
+              }
+            }
+          }
+        }
+      } catch {}
+    });
+    stdinThread.IsBackground = true;
+    stdinThread.Start();
+  }
+
+  private static IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam) {
+    if (nCode >= 0 && _targetVk > 0) {
+      int msgType = wParam.ToInt32();
+      if (msgType == 0x0100 || msgType == 0x0104) {
+        int vkCode = Marshal.ReadInt32(lParam);
+        if (vkCode == _targetVk) {
+          bool ctrlDown = (GetAsyncKeyState(0x11) & 0x8000) != 0;
+          bool altDown = (GetAsyncKeyState(0x12) & 0x8000) != 0;
+          bool shiftDown = (GetAsyncKeyState(0x10) & 0x8000) != 0;
+          if (ctrlDown == _needCtrl && altDown == _needAlt && shiftDown == _needShift) {
+            int now = Environment.TickCount;
+            if (unchecked(now - _lastTriggerTick) > 300) {
+              _lastTriggerTick = now;
+              Console.WriteLine(\"HOTKEY_TRIGGERED\");
+            }
+          }
+        }
+      }
+    }
+    return CallNextHookEx(_hookId, nCode, wParam, lParam);
+  }
 
   public static uint GetIdleMs() {
     var i = new LASTINPUTINFO(); i.cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf(i);
@@ -415,6 +561,7 @@ public class WinHelper {
   }
 }
 "@ -ErrorAction SilentlyContinue
+[WinHelper]::StartHotkeyWatcher()
 while (\$true) {
   \$name = [WinHelper]::GetActiveProcessName()
   \$idle = [WinHelper]::GetIdleMs()
@@ -429,7 +576,9 @@ function startIdlePoller() {
   try {
     idleProcess = spawn('powershell', [
       '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', PS_WATCHER
-    ], { windowsHide: true });
+    ], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+
+    sendHotkeyToIdleWatcher();
 
     idleProcess.on('error', (err) => {
       console.warn('PowerShell idle watcher error:', err.message);
@@ -444,6 +593,12 @@ function startIdlePoller() {
       for (const line of lines) {
         const trimmed = line.trim();
         if (!trimmed) continue;
+        if (trimmed === 'HOTKEY_TRIGGERED') {
+          if (!overlayHotkeySuspended && overlayConfig.hotkeyEnabled) {
+            toggleOverlayFromMain();
+          }
+          continue;
+        }
         const sep = trimmed.lastIndexOf('|');
         if (sep < 0) continue;
         const procName = trimmed.slice(0, sep);
