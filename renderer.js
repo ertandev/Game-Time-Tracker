@@ -1128,7 +1128,7 @@ function renderTimer() {
     $('timerDisplay').className='timer-display';
     document.querySelectorAll('.blink').forEach(c=>c.classList.remove('on'));
     setSessionBadge('waiting', 'badge_waiting', dict.badge_waiting);
-    renderDlcSection();
+    updateDlcTotals();
     return;
   }
   const {h,m,s}=msToHMS(activeState.runningMs);
@@ -1138,7 +1138,7 @@ function renderTimer() {
   document.querySelectorAll('.blink').forEach(c=>c.classList.toggle('on',!st));
   setSessionBadge(st ? 'paused' : 'running', st ? 'badge_paused' : 'badge_running', st ? dict.badge_paused : dict.badge_running);
   if (typeof syncTrayStatus === 'function') syncTrayStatus();
-  renderDlcSection();
+  updateDlcTotals();
 }
 
 function renderStatusPill() {
@@ -1190,6 +1190,7 @@ function renderStats() {
   $('statTotal').textContent = fmtDur(ms);
   $('statBest').textContent  = fmtDur(best);
   $('statCount').textContent = count;
+  updateDlcTotals();
 }
 
 function renderSessionTabs(g) {
@@ -1616,11 +1617,31 @@ function renderSessionList() {
   updateSelectCount();
 }
 
+function updateDlcTotals() {
+  const g = gameById(selectedId); if (!g) return;
+  const el = $('dlcList'); if (!el) return;
+  const expectedCount = 1 + (g.dlcs ? g.dlcs.length : 0);
+  const totalEls = el.querySelectorAll('.dlc-item-total[data-dlc-target]');
+  if (el.dataset.gameId !== String(g.id) || totalEls.length !== expectedCount) {
+    renderDlcSection();
+    return;
+  }
+  totalEls.forEach(totalEl => {
+    const targetKey = totalEl.dataset.dlcTarget;
+    const dlcId = targetKey === '__main__' ? null : targetKey;
+    const text = fmtDur(filteredTotalMs(g, dlcId));
+    if (totalEl.textContent !== text) {
+      totalEl.textContent = text;
+    }
+  });
+}
+
 function renderDlcSection() {
   const g = gameById(selectedId); if(!g) return;
   const el = $('dlcList'); if(!el) return;
   const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
   el.textContent = '';
+  el.dataset.gameId = String(g.id);
 
   const activeDlc = g.activeDlcId || null;
 
@@ -1666,6 +1687,7 @@ function renderDlcSection() {
 
   const mainTotal = document.createElement('div');
   mainTotal.className = 'dlc-item-total';
+  mainTotal.dataset.dlcTarget = '__main__';
   mainTotal.textContent = fmtDur(filteredTotalMs(g, null));
   mainItem.appendChild(mainTotal);
 
@@ -1734,6 +1756,7 @@ function renderDlcSection() {
 
       const total = document.createElement('div');
       total.className = 'dlc-item-total';
+      total.dataset.dlcTarget = d.id;
       total.textContent = fmtDur(filteredTotalMs(g, d.id));
       item.appendChild(total);
 

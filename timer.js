@@ -334,8 +334,10 @@ async function checkAndFetchIcon(g) {
 function startSession(gameId) {
   if(activeState) return;
   const g = gameById(gameId); if(!g) return;
+  let dlcTargetChanged = false;
   if (g.activeDlcId === undefined || g.activeDlcId === 'overall') {
     g.activeDlcId = null;
+    dlcTargetChanged = true;
     saveGames();
   }
   activeGameId = gameId;
@@ -343,6 +345,7 @@ function startSession(gameId) {
   lastGameFocusedMs = Date.now();
   runningMsAtLastFocus = 0;
   startTicking();
+  if (dlcTargetChanged && selectedId === gameId) renderDlcSection();
   renderControls(); renderTimer(); renderStatusPill(); renderGameHeader();
   renderSidebar(); saveState();
   syncTrayStatus();
