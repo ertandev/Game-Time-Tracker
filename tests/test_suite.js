@@ -551,8 +551,8 @@ test('normalizeOverlaySettings clamps ranges, expands 3-digit hex, and falls bac
   assert.equal(custom.offsetX, 0);
   assert.equal(custom.offsetY, 300);
   assert.equal(custom.scale, 2.0);
-  assert.equal(custom.opacity, 0.25);
-  assert.equal(custom.bgOpacity, 0.95);
+  assert.equal(custom.opacity, 0.2);
+  assert.equal(custom.bgOpacity, 1.0);
   assert.equal(custom.textColor, '#aabbcc');
   assert.equal(custom.runningColor, DEFAULT_OVERLAY_SETTINGS.runningColor);
   assert.equal(custom.pausedColor, '#123456');
