@@ -1261,7 +1261,16 @@ function renderSessionTabs(g) {
       return s.dlcId === t.id;
     }).length;
 
-    tab.textContent = `${t.name} (${count})`;
+    const labelSpan = document.createElement('span');
+    labelSpan.className = 'session-tab-label';
+    labelSpan.textContent = t.name;
+
+    const countBadge = document.createElement('span');
+    countBadge.className = 'session-tab-count';
+    countBadge.textContent = String(count);
+
+    tab.appendChild(labelSpan);
+    tab.appendChild(countBadge);
     tab.addEventListener('click', () => {
       sessionFilterTab = t.id;
       renderSessionList();
@@ -1852,7 +1861,7 @@ function renderDlcSection() {
 
   // Auto-sync DLC cover images and HLTB data in background if missing
   if (g.hltbData && g.hltbData.id && g.dlcs && g.dlcs.length && window.electronAPI && window.electronAPI.fetchHltbDlcs) {
-    const missingData = g.dlcs.some(d => !d.image || !d.hltbData || !d.hltbData.main);
+    const missingData = g.dlcs.some(d => !d.hltbUnlinked && (!d.image || !d.hltbData || !d.hltbData.main));
     if (missingData && !g._dlcSyncAttempted) {
       g._dlcSyncAttempted = true;
       window.electronAPI.fetchHltbDlcs(g.hltbData.id).then(async (dlcList) => {
@@ -1868,7 +1877,7 @@ function renderDlcSection() {
               const cleanD = nameLower.replace(/[^a-z0-9]/g, '');
               return cleanD === cleanItem || cleanD.includes(cleanItem) || cleanItem.includes(cleanD);
             });
-            if (targetDlc) {
+            if (targetDlc && !targetDlc.hltbUnlinked) {
               if (item.image && (!targetDlc.image || targetDlc.image !== item.image)) {
                 targetDlc.image = item.image;
                 updated = true;
@@ -2057,7 +2066,7 @@ function renderHltbSection() {
   const currentHltb = activeDlc ? activeDlc.hltbData : g.hltbData;
 
   // Auto-resolve active DLC HLTB data in background if missing
-  if (activeDlc && !activeDlc.hltbData && !activeDlc._hltbAttempted) {
+  if (activeDlc && !activeDlc.hltbData && !activeDlc.hltbUnlinked && !activeDlc._hltbAttempted) {
     activeDlc._hltbAttempted = true;
     (async () => {
       try {
@@ -2403,6 +2412,7 @@ function renderHltbSearchResults(results) {
       if (!activeDlc) syncGameCoverColor(selectedId);
       await new Promise(r => setTimeout(r, 220));
       closeHltbModal();
+      renderDlcSection();
       renderHltbSection();
       renderSidebar();
       renderSessionList();

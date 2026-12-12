@@ -2973,6 +2973,9 @@ body:has(.overlay.open:not(.color-picker-overlay)) .toast-stack{
   box-shadow: 0 0 8px var(--accent-glow);
 }
 .session-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 8px;
@@ -3003,6 +3006,29 @@ body:has(.overlay.open:not(.color-picker-overlay)) .toast-stack{
   border-color: var(--game-color, var(--accent));
   box-shadow: 0 0 12px var(--accent-glow);
   font-weight: 700;
+}
+.session-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  transition: background 0.2s, color 0.2s;
+}
+.session-tab:hover .session-tab-count {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+.session-tab.active .session-tab-count {
+  background: color-mix(in srgb, var(--game-color, var(--accent)) 18%, transparent);
+  color: var(--game-color, var(--accent));
 }
 
 /* === MULTI-SELECT EDIT BAR === */

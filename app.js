@@ -138,11 +138,34 @@ $('deleteGameBtn').addEventListener('click',()=>{
 
 // ─── Add DLC Modal ────────────────────────────────────────────────────────────
 let selectedDlcHltbData = null;
+let userDeselectedDlcHltb = false;
+let lastSearchedDlcQuery = '';
 let addDlcSearchSeq = 0;
 let addDlcHltbTimeout = null;
 
 function setDlcHltbStatusSelected(text) {
   renderHltbStatusBadge($('newDlcHltbStatus'), text);
+}
+
+function toHltbMatchData(res) {
+  return {
+    id: res.game_id,
+    name: res.game_name,
+    main: res.comp_main,
+    plus: res.comp_plus,
+    completionist: res.comp_100,
+    image: res.game_image,
+    rating: res.review_score
+  };
+}
+
+function isStrongDlcHltbMatch(query, res) {
+  if (!res) return false;
+  if (String(res.game_type || '').toLowerCase() === 'dlc') return true;
+  const cleanQuery = String(query || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const cleanName = String(res.game_name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!cleanQuery || !cleanName) return false;
+  return cleanName.includes(cleanQuery) || cleanQuery.includes(cleanName);
 }
 
 function openAddDlcModal() {
@@ -151,6 +174,8 @@ function openAddDlcModal() {
   clearTimeout(addDlcHltbTimeout);
   addDlcSearchSeq++;
   selectedDlcHltbData = null;
+  userDeselectedDlcHltb = false;
+  lastSearchedDlcQuery = '';
 
   $('newDlcName').value = '';
   $('newDlcHltbGroup').style.display = 'none';
@@ -192,6 +217,7 @@ async function searchAddDlcHltb(query) {
   }
 
   const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  lastSearchedDlcQuery = query.toLowerCase();
   $('newDlcHltbGroup').style.display = 'block';
 
   const container = $('newDlcHltbResults');
@@ -216,6 +242,17 @@ async function searchAddDlcHltb(query) {
       return;
     }
 
+    const currentMatchInResults = selectedDlcHltbData && results.find(r => String(r.game_id) === String(selectedDlcHltbData.id));
+    if (!currentMatchInResults && !userDeselectedDlcHltb && isStrongDlcHltbMatch(query, results[0])) {
+      selectedDlcHltbData = toHltbMatchData(results[0]);
+      if (document.activeElement !== $('newDlcName')) {
+        $('newDlcName').value = results[0].game_name;
+      }
+      setDlcHltbStatusSelected(dict.hltb_status_matched);
+    } else if (currentMatchInResults) {
+      setDlcHltbStatusSelected(dict.hltb_status_matched);
+    }
+
     container.textContent = '';
     results.forEach(res => {
       const item = document.createElement('div');
@@ -229,6 +266,11 @@ async function searchAddDlcHltb(query) {
         const img = document.createElement('img');
         img.className = 'hltb-result-item-img';
         img.src = resolveHltbImage(res.game_image);
+        if (typeof attachImageWithRetry === 'function') {
+          attachImageWithRetry(img, () => {
+            img.style.display = 'none';
+          });
+        }
         item.appendChild(img);
       }
 
@@ -274,21 +316,15 @@ async function searchAddDlcHltb(query) {
 
         if (isAlreadySelected) {
           selectedDlcHltbData = null;
+          userDeselectedDlcHltb = true;
           $('newDlcHltbStatus').textContent = '';
           $('newDlcHltbStatus').style.display = 'none';
         } else {
+          userDeselectedDlcHltb = false;
           item.classList.add('selected');
           resBtn.classList.add('is-selected');
           resBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="12" height="12" style="stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;"><polyline points="20 6 9 17 4 12"></polyline></svg><span>${dict.selected || (settings.lang === 'tr' ? 'Seçildi' : 'Selected')}</span>`;
-          selectedDlcHltbData = {
-            id: res.game_id,
-            name: res.game_name,
-            main: res.comp_main,
-            plus: res.comp_plus,
-            completionist: res.comp_100,
-            image: res.game_image,
-            rating: res.review_score
-          };
+          selectedDlcHltbData = toHltbMatchData(res);
           $('newDlcName').value = res.game_name;
           setDlcHltbStatusSelected(dict.hltb_status_matched);
         }
@@ -312,13 +348,22 @@ $('addDlcOverlay').addEventListener('click', (e) => {
   if (e.target === $('addDlcOverlay')) closeAddDlcModal();
 });
 
-$('newDlcName').addEventListener('input', () => {
+$('newDlcName').addEventListener('input', (e) => {
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  if (e.isTrusted) {
+    userDeselectedDlcHltb = false;
+  }
   const val = $('newDlcName').value.trim();
   clearTimeout(addDlcHltbTimeout);
 
   if (!val) {
     addDlcSearchSeq++;
+    lastSearchedDlcQuery = '';
     selectedDlcHltbData = null;
+    const searchBtn = $('newDlcHltbSearchBtn');
+    const searchBtnText = $('newDlcHltbSearchBtnText');
+    if (searchBtn) searchBtn.disabled = false;
+    if (searchBtnText) searchBtnText.textContent = dict.hltb_button_search;
     $('newDlcHltbStatus').textContent = '';
     $('newDlcHltbStatus').style.display = 'none';
     $('newDlcHltbGroup').style.display = 'none';
@@ -339,6 +384,12 @@ $('newDlcName').addEventListener('input', () => {
 $('newDlcName').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
     e.preventDefault();
+    const val = $('newDlcName').value.trim();
+    if (isElectron && val.length >= 2 && !selectedDlcHltbData && lastSearchedDlcQuery !== val.toLowerCase()) {
+      clearTimeout(addDlcHltbTimeout);
+      searchAddDlcHltb(val);
+      return;
+    }
     $('addDlcConfirm').click();
   }
 });
@@ -2349,6 +2400,8 @@ $('hltbUnlinkBtn').addEventListener('click', () => {
         await unlinkGameHltbData(selectedId);
       }
       renderHltbSection();
+      renderDlcSection();
+      renderSessionList();
       renderSidebar();
       renderGameHeader();
       if (!activeDlc) syncGameCoverColor(selectedId, { resetIfNoCover: true });

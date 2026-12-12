@@ -805,10 +805,9 @@ async function updateDlcHltbData(gameId, dlcId, hltbData) {
   if (!g || !g.dlcs) return;
   const d = g.dlcs.find(x => x.id === dlcId);
   if (!d) return;
+  delete d.hltbUnlinked;
   d.hltbData = hltbData;
-  if (hltbData && hltbData.image) {
-    d.image = hltbData.image;
-  }
+  d.image = (hltbData && hltbData.image) ? hltbData.image : null;
   await saveGames();
 }
 
@@ -818,6 +817,8 @@ async function unlinkDlcHltbData(gameId, dlcId) {
   const d = g.dlcs.find(x => x.id === dlcId);
   if (!d) return;
   delete d.hltbData;
+  d.image = null;
+  d.hltbUnlinked = true;
   await saveGames();
 }
 
