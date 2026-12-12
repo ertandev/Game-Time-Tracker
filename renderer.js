@@ -1179,6 +1179,33 @@ function renderControls() {
   }
 }
 
+function applyDurationDisplay(el, ms, formatter, tooltipThresholdMs) {
+  if (!el) return;
+  const safeMs = Math.max(0, ms || 0);
+  const text = formatter(safeMs);
+  if (el.textContent !== text) {
+    el.textContent = text;
+  }
+  if (safeMs >= tooltipThresholdMs) {
+    const fullText = fmtDurFull(safeMs);
+    if (el.dataset.tooltip !== fullText) {
+      el.dataset.tooltip = fullText;
+      if (typeof window.refreshActiveTooltip === 'function') {
+        window.refreshActiveTooltip(el);
+      }
+    }
+  } else if (el.dataset.tooltip) {
+    delete el.dataset.tooltip;
+    if (typeof window.refreshActiveTooltip === 'function') {
+      window.refreshActiveTooltip(el);
+    }
+  }
+}
+
+function applyStatDurDisplay(el, ms) {
+  applyDurationDisplay(el, ms, fmtDur, 3600000);
+}
+
 function renderStats() {
   const g = gameById(selectedId); if(!g) return;
   const target = sessionFilterTab;
@@ -1186,9 +1213,9 @@ function renderStats() {
   const tod = filteredTodayMs(g, target);
   const best = filteredBestMs(g, target);
   const count = filteredSessionCount(g, target);
-  $('statToday').textContent = fmtDur(tod);
-  $('statTotal').textContent = fmtDur(ms);
-  $('statBest').textContent  = fmtDur(best);
+  applyStatDurDisplay($('statToday'), tod);
+  applyStatDurDisplay($('statTotal'), ms);
+  applyStatDurDisplay($('statBest'), best);
   $('statCount').textContent = count;
   updateDlcTotals();
 }
@@ -1618,25 +1645,7 @@ function renderSessionList() {
 }
 
 function applyDlcTotalDisplay(totalEl, ms) {
-  const safeMs = Math.max(0, ms || 0);
-  const text = fmtDur(safeMs);
-  if (totalEl.textContent !== text) {
-    totalEl.textContent = text;
-  }
-  if (safeMs >= 3600000) {
-    const fullText = fmtDurFull(safeMs);
-    if (totalEl.dataset.tooltip !== fullText) {
-      totalEl.dataset.tooltip = fullText;
-      if (typeof window.refreshActiveTooltip === 'function') {
-        window.refreshActiveTooltip(totalEl);
-      }
-    }
-  } else if (totalEl.dataset.tooltip) {
-    delete totalEl.dataset.tooltip;
-    if (typeof window.refreshActiveTooltip === 'function') {
-      window.refreshActiveTooltip(totalEl);
-    }
-  }
+  applyDurationDisplay(totalEl, ms, fmtSessionDur, 1);
 }
 
 function updateDlcTotals() {

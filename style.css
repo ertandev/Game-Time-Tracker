@@ -2834,7 +2834,14 @@ body:has(.overlay.open:not(.color-picker-overlay)) .toast-stack{
   font-size: 0.8rem;
   font-weight: 700;
   color: var(--muted);
-  transition: color 0.2s;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  transition: color 0.2s, background 0.2s, border-color 0.2s;
+}
+.dlc-item:hover .dlc-item-total {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
 }
 .dlc-item.active .dlc-item-total {
   color: var(--game-color, var(--accent));

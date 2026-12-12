@@ -2465,6 +2465,7 @@ function initTooltip() {
   };
   
   document.addEventListener('mouseover', (e) => {
+    if (!(e.target instanceof Element)) return;
     const target = e.target.closest('[data-tooltip-key], [data-tooltip], [title], [data-original-title]');
     if (!target) return;
     
@@ -2484,6 +2485,7 @@ function initTooltip() {
   });
   
   document.addEventListener('mouseout', (e) => {
+    if (!(e.target instanceof Element)) return;
     const target = e.target.closest('[data-tooltip-key], [data-tooltip], [data-original-title]');
     if (!target) return;
     
