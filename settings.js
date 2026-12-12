@@ -28,7 +28,548 @@ function syncAltTabControlsState() {
   altTabSliderEl.disabled = !enabled;
 }
 
-function openSettingsModal() {
+let activeSettingsTab = 'general';
+let overlayPreviewStatus = 'running';
+let overlayEditModeActive = false;
+let isRecordingOverlayHotkey = false;
+let lastShortcutStatus = null;
+let overlayDraft = typeof normalizeOverlaySettings === 'function'
+  ? normalizeOverlaySettings(settings.overlay)
+  : { ...(settings.overlay || {}) };
+window.isRecordingOverlayHotkey = () => isRecordingOverlayHotkey;
+
+const OVERLAY_PRESET_LABELS = {
+  'neon-mint': { tr: 'Neon Mint', en: 'Neon Mint' },
+  'afterburner': { tr: 'Afterburner', en: 'Afterburner' },
+  'pure-white': { tr: 'Klasik Beyaz', en: 'Pure White' },
+  'cyber-cyan': { tr: 'Siber Mavi', en: 'Cyber Cyan' },
+  'crimson': { tr: 'Kızıl', en: 'Crimson' },
+  'violet': { tr: 'Mor Neon', en: 'Violet' }
+};
+
+function getOverlayFontStack(fontFamily) {
+  switch (fontFamily) {
+    case 'Orbitron': return "'Orbitron', monospace";
+    case 'Chakra Petch': return "'Chakra Petch', sans-serif";
+    case 'Rajdhani': return "'Rajdhani', sans-serif";
+    case 'Inter': return "'Inter', sans-serif";
+    case 'Consolas': return "'Consolas', 'Courier New', monospace";
+    case 'Segoe UI': return "'Segoe UI', sans-serif";
+    default: return "'Orbitron', monospace";
+  }
+}
+
+function getPreviewIndicatorSvg(status) {
+  if (status === 'running') {
+    return '<svg viewBox="0 0 16 16" aria-hidden="true">' +
+      '<circle cx="8" cy="8" r="6.5" fill="currentColor" opacity="0.22"></circle>' +
+      '<circle cx="8" cy="8" r="4" fill="currentColor"></circle></svg>';
+  }
+  if (status === 'paused') {
+    return '<svg viewBox="0 0 16 16" aria-hidden="true">' +
+      '<rect x="3" y="2.5" width="3.6" height="11" rx="1.1" fill="currentColor"></rect>' +
+      '<rect x="9.4" y="2.5" width="3.6" height="11" rx="1.1" fill="currentColor"></rect></svg>';
+  }
+  return '<svg viewBox="0 0 16 16" aria-hidden="true">' +
+    '<rect x="3.5" y="3.5" width="9" height="9" rx="1.6" fill="currentColor"></rect></svg>';
+}
+
+function updateOverlayTitlebarBtn() {
+  const btn = $('overlayToggleBtn');
+  if (!btn) return;
+  const cfg = settings.overlay || {};
+  const on = !!cfg.enabled;
+  btn.classList.toggle('is-active', on);
+  btn.setAttribute('aria-pressed', String(on));
+
+  const dict = (typeof TRANSLATIONS !== 'undefined' && (TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr)) || {};
+  const baseTitle = dict.tt_overlay_toggle || 'Toggle In-Game Overlay';
+  if (cfg.hotkeyEnabled !== false) {
+    const accel = cfg.hotkey || (typeof DEFAULT_OVERLAY_HOTKEY !== 'undefined' ? DEFAULT_OVERLAY_HOTKEY : 'CommandOrControl+Shift+O');
+    const formatted = typeof formatShortcutForDisplay === 'function' ? formatShortcutForDisplay(accel) : accel;
+    delete btn.dataset.tooltipKey;
+    btn.dataset.tooltip = `${baseTitle} (${formatted})`;
+  } else {
+    delete btn.dataset.tooltipKey;
+    btn.dataset.tooltip = baseTitle;
+  }
+}
+window.updateOverlayTitlebarBtn = updateOverlayTitlebarBtn;
+
+function setOverlayHotkeyFeedback(type, message) {
+  const el = $('overlayHotkeyFeedback');
+  if (!el) return;
+  el.classList.remove('hidden', 'is-error', 'is-warning', 'is-ok');
+  if (!type || !message) {
+    el.textContent = '';
+    el.classList.add('hidden');
+    return;
+  }
+  el.textContent = message;
+  el.classList.add(`is-${type}`);
+}
+
+function getShortcutErrorMessage(reason) {
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  switch (reason) {
+    case 'win_key_reserved':
+      return dict.overlay_hotkey_err_win_key || 'Windows key shortcuts are reserved.';
+    case 'system_reserved':
+      return dict.overlay_hotkey_err_system || 'Reserved by Windows or fullscreen games.';
+    case 'common_reserved':
+      return dict.overlay_hotkey_err_common || 'Blocked to avoid breaking common shortcuts.';
+    case 'modifier_required':
+      return dict.overlay_hotkey_err_modifier || 'Use Ctrl/Alt with a key, or F2–F12 alone.';
+    case 'in_use':
+      return dict.overlay_hotkey_err_in_use || 'Already in use by another application.';
+    default:
+      return dict.overlay_hotkey_err_invalid || 'Unsupported key combination.';
+  }
+}
+
+function updateOverlayHotkeyUI() {
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  const group = $('overlayHotkeyRecorderGroup');
+  const recorder = $('overlayHotkeyRecorder');
+  const display = $('overlayHotkeyDisplay');
+  const action = $('overlayHotkeyAction');
+  const enabled = !!overlayDraft.hotkeyEnabled;
+
+  if (group) group.classList.toggle('is-disabled', !enabled);
+  if (recorder) {
+    recorder.disabled = !enabled;
+    recorder.classList.toggle('is-recording', isRecordingOverlayHotkey);
+  }
+  if (display) {
+    if (isRecordingOverlayHotkey) {
+      display.textContent = dict.overlay_hotkey_listening || 'Press keys… (Esc: Cancel)';
+    } else {
+      const accel = overlayDraft.hotkey || (typeof DEFAULT_OVERLAY_HOTKEY !== 'undefined' ? DEFAULT_OVERLAY_HOTKEY : 'CommandOrControl+Shift+O');
+      display.textContent = typeof formatShortcutForDisplay === 'function' ? formatShortcutForDisplay(accel) : accel;
+    }
+  }
+  if (action) {
+    action.textContent = isRecordingOverlayHotkey ? 'ESC' : (dict.overlay_hotkey_change || 'Change');
+  }
+}
+
+function stopOverlayHotkeyRecording() {
+  if (!isRecordingOverlayHotkey) return;
+  isRecordingOverlayHotkey = false;
+  if (isElectron && window.electronAPI?.suspendOverlayShortcut) {
+    window.electronAPI.suspendOverlayShortcut(false);
+  }
+  updateOverlayHotkeyUI();
+}
+
+function startOverlayHotkeyRecording() {
+  if (!overlayDraft.hotkeyEnabled) return;
+  isRecordingOverlayHotkey = true;
+  if (isElectron && window.electronAPI?.suspendOverlayShortcut) {
+    window.electronAPI.suspendOverlayShortcut(true);
+  }
+  setOverlayHotkeyFeedback(null, '');
+  updateOverlayHotkeyUI();
+}
+
+function updateOverlayDragButton() {
+  const btn = $('overlayDragBtn');
+  const label = $('overlayDragBtnLabel');
+  if (!btn || !label) return;
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  btn.classList.toggle('is-active', overlayEditModeActive);
+  label.textContent = overlayEditModeActive
+    ? (dict.overlay_drag_btn_active || 'Lock Position (Done)')
+    : (dict.overlay_drag_btn || 'Drag on Screen to Position');
+}
+
+function getOverlayPreviewGame() {
+  return ((typeof selectedId !== 'undefined' && selectedId) ? gameById(selectedId) : null)
+    || (activeGameId ? gameById(activeGameId) : null)
+    || (Array.isArray(games) && games.length > 0 ? games[0] : null);
+}
+
+function getOverlayPreviewTitle() {
+  const g = getOverlayPreviewGame();
+  if (!g) return 'Elden Ring';
+  if (typeof formatOverlayGameTitle === 'function') {
+    return formatOverlayGameTitle(g) || 'Elden Ring';
+  }
+  return g.name || 'Elden Ring';
+}
+
+window.refreshOverlayPreviewGame = () => {
+  renderOverlayPreviewCard();
+  if ($('settingsOverlay')?.classList.contains('open') && activeSettingsTab === 'overlay') {
+    syncOverlayPreviewMode();
+  }
+};
+
+function getOverlayPreviewTimeText(status) {
+  const mode = overlayDraft.timerMode || 'session';
+  if (mode === 'total') {
+    const g = getOverlayPreviewGame();
+    if (g && typeof getOverlayDisplayDurationMs === 'function') {
+      return fmtShort(getOverlayDisplayDurationMs(g, 'total'));
+    }
+    return status === 'idle' ? '12:40:00' : '12:40:36';
+  }
+  return status === 'idle'
+    ? '00:00:00'
+    : (activeState ? fmtShort(activeState.runningMs) : '01:24:36');
+}
+
+function buildOverlayPreviewStatePayload() {
+  const isTr = (settings.lang || 'tr') === 'tr';
+  return {
+    status: overlayPreviewStatus,
+    pauseReason: overlayPreviewStatus === 'paused' ? 'manual' : null,
+    gameName: getOverlayPreviewTitle(),
+    timeText: getOverlayPreviewTimeText(overlayPreviewStatus),
+    lang: isTr ? 'tr' : 'en'
+  };
+}
+
+function syncOverlayPreviewMode() {
+  if (!isElectron || !window.electronAPI?.setOverlayPreview) return;
+  const isOpen = $('settingsOverlay')?.classList.contains('open');
+  const preview = !!(isOpen && activeSettingsTab === 'overlay');
+  window.electronAPI.setOverlayPreview({
+    preview,
+    editMode: preview && overlayEditModeActive,
+    previewState: preview ? buildOverlayPreviewStatePayload() : null
+  });
+}
+
+function renderOverlayThemePresets() {
+  const container = $('overlayThemePresets');
+  if (!container || typeof OVERLAY_THEME_PRESETS === 'undefined') return;
+  const lang = settings.lang || 'tr';
+  container.innerHTML = '';
+  for (const preset of OVERLAY_THEME_PRESETS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'overlay-preset-chip';
+    btn.dataset.presetId = preset.id;
+    const active =
+      overlayDraft.textColor === preset.textColor &&
+      overlayDraft.runningColor === preset.runningColor &&
+      overlayDraft.pausedColor === preset.pausedColor;
+    btn.classList.toggle('active', active);
+
+    const dots = document.createElement('span');
+    dots.className = 'overlay-preset-dots';
+    [preset.textColor, preset.runningColor, preset.pausedColor].forEach(c => {
+      const dot = document.createElement('span');
+      dot.style.background = c;
+      dots.appendChild(dot);
+    });
+
+    const text = document.createElement('span');
+    text.textContent = (OVERLAY_PRESET_LABELS[preset.id] && OVERLAY_PRESET_LABELS[preset.id][lang]) || preset.id;
+
+    btn.appendChild(dots);
+    btn.appendChild(text);
+    btn.addEventListener('click', () => {
+      overlayDraft.textColor = preset.textColor;
+      overlayDraft.runningColor = preset.runningColor;
+      overlayDraft.pausedColor = preset.pausedColor;
+      syncOverlayColorInputs();
+      pushOverlayDraftLive();
+    });
+    container.appendChild(btn);
+  }
+}
+
+let lastPreviewMarqueeKey = '';
+
+function updatePreviewGameMarquee(forceRecalc = false) {
+  const gameNameEl = $('overlayPreviewGameName');
+  const trackEl = $('overlayPreviewGameTrack');
+  const copyA = $('overlayPreviewGameCopyA');
+  const badgeEl = $('overlayPreviewBadge');
+  const timeEl = $('overlayPreviewTime');
+  if (!gameNameEl || !trackEl || !copyA || gameNameEl.classList.contains('hidden')) {
+    if (gameNameEl) {
+      gameNameEl.classList.remove('is-marquee');
+      trackEl?.style.removeProperty('--marquee-distance');
+      trackEl?.style.removeProperty('--marquee-duration');
+    }
+    lastPreviewMarqueeKey = '';
+    return;
+  }
+
+  const key = [
+    copyA.textContent || '',
+    overlayDraft.scale,
+    overlayDraft.fontFamily,
+    overlayDraft.showStatusText,
+    badgeEl?.textContent || '',
+    (timeEl?.textContent || '').length
+  ].join('|');
+
+  if (!forceRecalc && key === lastPreviewMarqueeKey) return;
+  lastPreviewMarqueeKey = key;
+
+  gameNameEl.classList.remove('is-marquee');
+  trackEl.style.removeProperty('--marquee-distance');
+  trackEl.style.removeProperty('--marquee-duration');
+
+  const containerWidth = gameNameEl.clientWidth;
+  const textWidth = copyA.getBoundingClientRect().width;
+  const overflow = textWidth - containerWidth;
+  if (containerWidth > 0 && overflow > 2) {
+    const shift = Math.ceil(overflow + 2);
+    const scrollSec = Math.max(1.2, Math.min(3.2, overflow / 55));
+    const totalDuration = Math.max(7.0, Math.min(13.0, scrollSec / 0.17));
+    trackEl.style.setProperty('--marquee-distance', `-${shift}px`);
+    trackEl.style.setProperty('--marquee-duration', `${totalDuration.toFixed(2)}s`);
+    gameNameEl.classList.add('is-marquee');
+  }
+}
+
+function renderOverlayPreviewCard() {
+  const hud = $('overlayPreviewHud');
+  const indicator = $('overlayPreviewIndicator');
+  const gameNameEl = $('overlayPreviewGameName');
+  const copyA = $('overlayPreviewGameCopyA');
+  const timeEl = $('overlayPreviewTime');
+  const badgeEl = $('overlayPreviewBadge');
+  if (!hud || !indicator || !gameNameEl || !timeEl || !badgeEl) return;
+
+  const isTr = (settings.lang || 'tr') === 'tr';
+  const cfg = overlayDraft;
+  const visualScale = Math.min(1.45, Math.max(0.65, cfg.scale));
+  hud.style.setProperty('--oph-scale', String(visualScale));
+  hud.style.setProperty('--oph-opacity', String(cfg.opacity));
+  hud.style.setProperty('--oph-bg-opacity', String(cfg.bgOpacity));
+  hud.style.setProperty('--oph-text-color', cfg.textColor);
+  hud.style.setProperty('--oph-running-color', cfg.runningColor);
+  hud.style.setProperty('--oph-paused-color', cfg.pausedColor);
+  hud.style.setProperty('--oph-font', getOverlayFontStack(cfg.fontFamily));
+
+  hud.classList.remove('status-running', 'status-paused', 'status-idle');
+  hud.classList.add(`status-${overlayPreviewStatus}`);
+  hud.classList.toggle('is-frameless', cfg.bgOpacity <= 0.05);
+
+  indicator.innerHTML = getPreviewIndicatorSvg(overlayPreviewStatus);
+
+  const previewTitle = getOverlayPreviewTitle();
+  if (copyA && copyA.textContent !== previewTitle) copyA.textContent = previewTitle;
+  gameNameEl.classList.toggle('hidden', !cfg.showGameName);
+
+  timeEl.textContent = getOverlayPreviewTimeText(overlayPreviewStatus);
+  if (overlayPreviewStatus === 'running') {
+    badgeEl.textContent = isTr ? 'DEVAM' : 'LIVE';
+  } else if (overlayPreviewStatus === 'paused') {
+    badgeEl.textContent = isTr ? 'DURAKLATILDI' : 'PAUSED';
+  } else {
+    badgeEl.textContent = isTr ? 'DURDU' : 'STOPPED';
+  }
+  badgeEl.classList.toggle('hidden', !cfg.showStatusText);
+
+  requestAnimationFrame(() => {
+    updatePreviewGameMarquee(false);
+    const stage = $('overlayPreviewStage');
+    if (stage && hud) {
+      hud.style.setProperty('--oph-fit-scale', '1');
+      const availW = Math.max(80, stage.clientWidth - 20);
+      const hudW = hud.offsetWidth;
+      if (hudW > availW) {
+        hud.style.setProperty('--oph-fit-scale', (availW / hudW).toFixed(3));
+      }
+    }
+  });
+}
+
+function syncOverlayColorInputs() {
+  const textSwatch = $('overlayTextColorSwatch');
+  const runningSwatch = $('overlayRunningColorSwatch');
+  const pausedSwatch = $('overlayPausedColorSwatch');
+  if (textSwatch) textSwatch.style.background = overlayDraft.textColor;
+  if (runningSwatch) runningSwatch.style.background = overlayDraft.runningColor;
+  if (pausedSwatch) pausedSwatch.style.background = overlayDraft.pausedColor;
+  $('overlayTextColorHex').textContent = overlayDraft.textColor;
+  $('overlayRunningColorHex').textContent = overlayDraft.runningColor;
+  $('overlayPausedColorHex').textContent = overlayDraft.pausedColor;
+  renderOverlayThemePresets();
+}
+
+function setOverlayPreviewStatus(status) {
+  const next = status === 'paused' || status === 'idle' ? status : 'running';
+  overlayPreviewStatus = next;
+  document.querySelectorAll('#overlayPreviewStateGroup .overlay-state-pill').forEach(b => {
+    b.classList.toggle('active', b.dataset.previewState === next);
+  });
+  renderOverlayPreviewCard();
+  syncOverlayPreviewMode();
+}
+
+function syncOverlayControlsState() {
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  document.querySelectorAll('#overlayVisibilityGroup .overlay-seg-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.vis === overlayDraft.visibility);
+  });
+  document.querySelectorAll('#overlayTimerModeGroup .overlay-seg-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.timerMode === (overlayDraft.timerMode || 'session'));
+  });
+  document.querySelectorAll('#overlayPosGrid .overlay-pos-cell').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.pos === overlayDraft.position);
+  });
+
+  const isCustom = overlayDraft.position === 'custom';
+  const isCenteredX = overlayDraft.position === 'top-center' || overlayDraft.position === 'bottom-center';
+  const isCenteredY = overlayDraft.position === 'middle-left' || overlayDraft.position === 'middle-right';
+  const oxGroup = $('overlayOffsetXGroup');
+  const oyGroup = $('overlayOffsetYGroup');
+  if (oxGroup) oxGroup.classList.toggle('is-disabled', isCustom || isCenteredX);
+  if (oyGroup) oyGroup.classList.toggle('is-disabled', isCustom || isCenteredY);
+  $('overlayOffsetXSlider').disabled = isCustom || isCenteredX;
+  $('overlayOffsetYSlider').disabled = isCustom || isCenteredY;
+
+  const coordsEl = $('overlayCustomCoords');
+  if (coordsEl) {
+    if (isCustom && overlayDraft.customX !== null && overlayDraft.customY !== null) {
+      coordsEl.textContent = `${dict.overlay_pos_custom || 'Custom'}: (${overlayDraft.customX}, ${overlayDraft.customY})`;
+    } else {
+      coordsEl.textContent = '';
+    }
+  }
+  updateOverlayHotkeyUI();
+  updateOverlayDragButton();
+}
+
+let overlaySaveTimer = null;
+
+function scheduleOverlaySettingsSave(immediate = false) {
+  if (overlaySaveTimer) {
+    clearTimeout(overlaySaveTimer);
+    overlaySaveTimer = null;
+  }
+  if (immediate) {
+    saveSettings();
+  } else {
+    overlaySaveTimer = setTimeout(() => {
+      overlaySaveTimer = null;
+      saveSettings();
+    }, 180);
+  }
+}
+
+function pushOverlayDraftLive(opts = {}) {
+  const persist = opts.persist !== false;
+  const immediate = opts.immediate !== false;
+  overlayDraft = typeof normalizeOverlaySettings === 'function'
+    ? normalizeOverlaySettings(overlayDraft)
+    : overlayDraft;
+  if (persist) {
+    settings.overlay = { ...overlayDraft };
+    updateOverlayTitlebarBtn();
+    scheduleOverlaySettingsSave(immediate);
+  }
+  renderOverlayPreviewCard();
+  syncOverlayControlsState();
+  if (isElectron && window.electronAPI?.updateOverlayConfig) {
+    window.electronAPI.updateOverlayConfig(overlayDraft);
+  }
+}
+
+function populateOverlaySettingsUI() {
+  $('overlayEnabledCheckbox').checked = !!overlayDraft.enabled;
+  $('overlayHotkeyCheckbox').checked = !!overlayDraft.hotkeyEnabled;
+  $('overlayOffsetXSlider').value = overlayDraft.offsetX;
+  $('overlayOffsetXVal').textContent = `${overlayDraft.offsetX}px`;
+  $('overlayOffsetYSlider').value = overlayDraft.offsetY;
+  $('overlayOffsetYVal').textContent = `${overlayDraft.offsetY}px`;
+  $('overlayScaleSlider').value = Math.round(overlayDraft.scale * 100);
+  $('overlayScaleVal').textContent = `${Math.round(overlayDraft.scale * 100)}%`;
+  $('overlayOpacitySlider').value = Math.round(overlayDraft.opacity * 100);
+  $('overlayOpacityVal').textContent = `${Math.round(overlayDraft.opacity * 100)}%`;
+  $('overlayBgOpacitySlider').value = Math.round(overlayDraft.bgOpacity * 100);
+  $('overlayBgOpacityVal').textContent = `${Math.round(overlayDraft.bgOpacity * 100)}%`;
+  $('overlayFontSelect').value = overlayDraft.fontFamily;
+  $('overlayShowStatusTextCheckbox').checked = !!overlayDraft.showStatusText;
+  $('overlayShowGameNameCheckbox').checked = !!overlayDraft.showGameName;
+  syncOverlayColorInputs();
+  renderOverlayPreviewCard();
+  syncOverlayControlsState();
+}
+
+async function populateDisplaySelect() {
+  const group = $('overlayDisplayGroup');
+  const select = $('overlayDisplaySelect');
+  if (!group || !select) return;
+  if (!isElectron || !window.electronAPI?.getDisplays) {
+    group.classList.add('hidden');
+    return;
+  }
+  try {
+    const displays = await window.electronAPI.getDisplays();
+    if (!Array.isArray(displays) || displays.length <= 1) {
+      group.classList.add('hidden');
+      return;
+    }
+    const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+    select.innerHTML = '';
+    for (const d of displays) {
+      const opt = document.createElement('option');
+      opt.value = String(d.id);
+      const rawLabel = typeof d.label === 'string' ? d.label.trim() : '';
+      const isGenericLabel = !rawLabel || /^generic\s+pnp\s+monitor$/i.test(rawLabel) || /^\\\\\.\\display\d+$/i.test(rawLabel);
+      const modelPart = isGenericLabel ? '' : ` (${rawLabel})`;
+      const primarySuffix = d.isPrimary ? ` (${dict.overlay_display_primary || 'Primary'})` : '';
+      opt.textContent = `${dict.overlay_display_label || 'Display'} ${d.index}${modelPart} — ${d.width}×${d.height}${primarySuffix}`;
+      select.appendChild(opt);
+    }
+    const matched = displays.find(d => d.id === overlayDraft.displayId) || displays.find(d => d.isPrimary) || displays[0];
+    if (matched) select.value = String(matched.id);
+    group.classList.remove('hidden');
+  } catch {
+    group.classList.add('hidden');
+  }
+}
+
+function switchSettingsTab(tab) {
+  activeSettingsTab = tab === 'overlay' ? 'overlay' : 'general';
+  const isOverlay = activeSettingsTab === 'overlay';
+  $('settingsTabGeneral')?.classList.toggle('active', !isOverlay);
+  $('settingsTabOverlay')?.classList.toggle('active', isOverlay);
+  $('settingsPaneGeneral')?.classList.toggle('hidden', isOverlay);
+  $('settingsPaneOverlay')?.classList.toggle('hidden', !isOverlay);
+  $('resetOverlaySettingsBtn')?.classList.toggle('hidden', !isOverlay);
+  $('settingsOverlayCloseBtn')?.classList.toggle('hidden', !isOverlay);
+  $('settingsCancel')?.classList.toggle('hidden', isOverlay);
+  $('settingsSave')?.classList.toggle('hidden', isOverlay);
+  $('settingsOverlay')?.querySelector('.settings-modal-box')?.classList.toggle('is-overlay-tab', isOverlay);
+  if (!isOverlay) {
+    if (overlayEditModeActive) overlayEditModeActive = false;
+    stopOverlayHotkeyRecording();
+  }
+  const modalBody = $('settingsOverlay')?.querySelector('.modal-body');
+  if (modalBody) modalBody.scrollTop = 0;
+  const studioRight = $('settingsPaneOverlay')?.querySelector('.overlay-studio-right');
+  if (studioRight) studioRight.scrollTop = 0;
+  updateOverlayDragButton();
+  syncOverlayPreviewMode();
+  if (isOverlay) {
+    requestAnimationFrame(() => updatePreviewGameMarquee(true));
+  }
+}
+
+window.refreshOverlaySettingsI18n = () => {
+  renderOverlayThemePresets();
+  renderOverlayPreviewCard();
+  syncOverlayControlsState();
+  updateOverlayTitlebarBtn();
+  if ($('settingsOverlay')?.classList.contains('open')) {
+    populateDisplaySelect();
+    if (activeSettingsTab === 'overlay') {
+      syncOverlayPreviewMode();
+    }
+  }
+};
+
+function openSettingsModal(initialTab = 'general') {
   const minDurSec = settings.minSessionDuration !== undefined ? settings.minSessionDuration : 60;
   const altTabEnabled = settings.altTabEnabled !== undefined
     ? !!settings.altTabEnabled
@@ -42,12 +583,47 @@ function openSettingsModal() {
   $('startupCheckbox').checked = !!settings.startMinimized;
   $('autoLaunchOnGameCheckbox').checked = !!settings.autoLaunchOnGame;
   $('closeToTrayCheckbox').checked = settings.closeToTray !== false;
-  
-  const modalBody = $('settingsOverlay').querySelector('.modal-body');
-  if (modalBody) modalBody.scrollTop = 0;
+
+  overlayEditModeActive = false;
+  stopOverlayHotkeyRecording();
+  overlayDraft = typeof normalizeOverlaySettings === 'function'
+    ? normalizeOverlaySettings(settings.overlay)
+    : { ...(settings.overlay || {}) };
+  if (lastShortcutStatus && !lastShortcutStatus.ok && lastShortcutStatus.accelerator === overlayDraft.hotkey) {
+    setOverlayHotkeyFeedback('error', getShortcutErrorMessage(lastShortcutStatus.reason));
+  } else {
+    setOverlayHotkeyFeedback(null, '');
+  }
+  populateOverlaySettingsUI();
+  populateDisplaySelect();
 
   $('settingsOverlay').classList.add('open');
+  switchSettingsTab(initialTab);
 }
+
+function closeSettingsModal(saved = false) {
+  if ($('colorPickerOverlay')?.classList.contains('open')) {
+    window.cancelColorPickerModal?.();
+  }
+  if (overlaySaveTimer) {
+    clearTimeout(overlaySaveTimer);
+    overlaySaveTimer = null;
+    saveSettings();
+  }
+  overlayEditModeActive = false;
+  stopOverlayHotkeyRecording();
+  if (isElectron && window.electronAPI?.setOverlayPreview) {
+    window.electronAPI.setOverlayPreview({ preview: false, editMode: false, previewState: null });
+  }
+  if (!saved && isElectron && window.electronAPI?.updateOverlayConfig) {
+    window.electronAPI.updateOverlayConfig(settings.overlay);
+  }
+  $('settingsOverlay')?.querySelector('.settings-modal-box')?.classList.remove('is-overlay-tab');
+  $('settingsOverlay').classList.remove('open');
+}
+
+window.openSettingsModal = openSettingsModal;
+window.closeSettingsModal = closeSettingsModal;
 
 let isManualChange = false;
 
@@ -143,11 +719,13 @@ function bindSliderWheel(sliderEl, maxVal, step) {
   sliderEl.addEventListener('wheel', e => {
     if (sliderEl.disabled) return;
     e.preventDefault();
-    let val = parseInt(sliderEl.value) || 0;
+    const minVal = sliderEl.min !== '' && !isNaN(Number(sliderEl.min)) ? Number(sliderEl.min) : 0;
+    let val = parseInt(sliderEl.value, 10);
+    if (isNaN(val)) val = minVal;
     if (e.deltaY < 0) {
       val = Math.min(maxVal, val + step);
     } else if (e.deltaY > 0) {
-      val = Math.max(0, val - step);
+      val = Math.max(minVal, val - step);
     }
     isManualChange = true;
     sliderEl.value = val;
@@ -167,9 +745,349 @@ altTabValEl.addEventListener('click', () => {
 });
 minSessionValEl.addEventListener('click', () => makeValEditable(minSessionValEl, minSessionSliderEl, 600, fmtMinSessionSec));
 
-$('globalSettingsBtn').addEventListener('click', openSettingsModal);
-$('settingsClose').addEventListener('click',  () => $('settingsOverlay').classList.remove('open'));
-$('settingsCancel').addEventListener('click', () => $('settingsOverlay').classList.remove('open'));
+$('globalSettingsBtn').addEventListener('click', () => openSettingsModal('general'));
+$('settingsClose').addEventListener('click',  () => closeSettingsModal(false));
+$('settingsCancel').addEventListener('click', () => closeSettingsModal(false));
+$('settingsOverlayCloseBtn')?.addEventListener('click', () => closeSettingsModal(false));
+$('settingsOverlay').addEventListener('click', (e) => {
+  if (e.target === $('settingsOverlay')) closeSettingsModal(false);
+});
+$('settingsTabGeneral').addEventListener('click', () => switchSettingsTab('general'));
+$('settingsTabOverlay').addEventListener('click', () => switchSettingsTab('overlay'));
+
+// Overlay preview state pills
+document.querySelectorAll('#overlayPreviewStateGroup .overlay-state-pill').forEach(btn => {
+  btn.addEventListener('click', () => {
+    overlayPreviewStatus = btn.dataset.previewState || 'running';
+    document.querySelectorAll('#overlayPreviewStateGroup .overlay-state-pill').forEach(b => {
+      b.classList.toggle('active', b === btn);
+    });
+    renderOverlayPreviewCard();
+    syncOverlayPreviewMode();
+  });
+});
+
+// Overlay settings bindings
+$('overlayEnabledCheckbox').addEventListener('change', (e) => {
+  overlayDraft.enabled = e.target.checked;
+  pushOverlayDraftLive();
+});
+
+$('overlayHotkeyCheckbox').addEventListener('change', (e) => {
+  overlayDraft.hotkeyEnabled = e.target.checked;
+  if (!overlayDraft.hotkeyEnabled) {
+    stopOverlayHotkeyRecording();
+    setOverlayHotkeyFeedback(null, '');
+  }
+  pushOverlayDraftLive();
+});
+
+$('overlayHotkeyRecorder')?.addEventListener('click', (e) => {
+  e.preventDefault();
+  if (isRecordingOverlayHotkey) {
+    stopOverlayHotkeyRecording();
+  } else {
+    startOverlayHotkeyRecording();
+  }
+});
+
+$('overlayHotkeyResetBtn')?.addEventListener('click', async () => {
+  stopOverlayHotkeyRecording();
+  const defKey = typeof DEFAULT_OVERLAY_HOTKEY !== 'undefined' ? DEFAULT_OVERLAY_HOTKEY : 'CommandOrControl+Shift+O';
+  overlayDraft.hotkey = defKey;
+  pushOverlayDraftLive();
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  if (isElectron && window.electronAPI?.testOverlayShortcut) {
+    const probe = await window.electronAPI.testOverlayShortcut(defKey);
+    if (probe && !probe.ok) {
+      setOverlayHotkeyFeedback('error', getShortcutErrorMessage(probe.reason));
+      return;
+    }
+  }
+  setOverlayHotkeyFeedback('ok', dict.overlay_hotkey_ok || '✓ Shortcut is available');
+});
+
+window.addEventListener('keydown', async (e) => {
+  if (!isRecordingOverlayHotkey) return;
+  e.preventDefault();
+  e.stopPropagation();
+
+  if (e.key === 'Escape' && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
+    stopOverlayHotkeyRecording();
+    return;
+  }
+
+  if (typeof eventToAccelerator !== 'function' || typeof validateOverlayShortcut !== 'function') {
+    stopOverlayHotkeyRecording();
+    return;
+  }
+
+  const parsed = eventToAccelerator(e);
+  if (parsed.modifierOnly) {
+    const held = [];
+    if (e.ctrlKey) held.push('Ctrl');
+    if (e.altKey) held.push('Alt');
+    if (e.shiftKey) held.push('Shift');
+    if (e.metaKey) held.push('Win');
+    const display = $('overlayHotkeyDisplay');
+    if (display && held.length > 0) {
+      display.textContent = `${held.join(' + ')} + ...`;
+    }
+    return;
+  }
+
+  if (parsed.unsupported) {
+    setOverlayHotkeyFeedback('error', getShortcutErrorMessage('invalid'));
+    return;
+  }
+
+  const check = validateOverlayShortcut(parsed.accelerator);
+  if (!check.valid) {
+    setOverlayHotkeyFeedback('error', getShortcutErrorMessage(check.errorCode));
+    updateOverlayHotkeyUI();
+    return;
+  }
+
+  if (isElectron && window.electronAPI?.testOverlayShortcut) {
+    const probe = await window.electronAPI.testOverlayShortcut(check.normalized);
+    if (!isRecordingOverlayHotkey) return;
+    if (!probe || !probe.ok) {
+      setOverlayHotkeyFeedback('error', getShortcutErrorMessage(probe?.reason || 'in_use'));
+      updateOverlayHotkeyUI();
+      return;
+    }
+  }
+
+  overlayDraft.hotkey = check.normalized;
+  stopOverlayHotkeyRecording();
+  pushOverlayDraftLive();
+
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  if (check.warningCode === 'gamer_overlay_conflict') {
+    setOverlayHotkeyFeedback('warning', dict.overlay_hotkey_warn_gamer || '⚠️ May conflict with NVIDIA / AMD / Steam overlay.');
+  } else {
+    setOverlayHotkeyFeedback('ok', dict.overlay_hotkey_ok || '✓ Shortcut is available');
+  }
+}, true);
+
+document.addEventListener('mousedown', (e) => {
+  if (!isRecordingOverlayHotkey) return;
+  const recorder = $('overlayHotkeyRecorder');
+  if (recorder && (e.target === recorder || recorder.contains(e.target))) return;
+  stopOverlayHotkeyRecording();
+});
+
+window.addEventListener('blur', () => {
+  if (isRecordingOverlayHotkey) {
+    stopOverlayHotkeyRecording();
+  }
+});
+
+document.querySelectorAll('#overlayVisibilityGroup .overlay-seg-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    overlayDraft.visibility = btn.dataset.vis === 'always' ? 'always' : 'active';
+    pushOverlayDraftLive();
+  });
+});
+
+document.querySelectorAll('#overlayPosGrid .overlay-pos-cell').forEach(btn => {
+  btn.addEventListener('click', () => {
+    overlayDraft.position = btn.dataset.pos;
+    if (overlayEditModeActive) {
+      overlayEditModeActive = false;
+      syncOverlayPreviewMode();
+    }
+    pushOverlayDraftLive();
+  });
+});
+
+$('overlayDisplaySelect').addEventListener('change', (e) => {
+  const idVal = Number(e.target.value);
+  overlayDraft.displayId = Number.isFinite(idVal) ? idVal : null;
+  if (overlayDraft.position === 'custom') {
+    overlayDraft.position = 'top-left';
+  }
+  pushOverlayDraftLive();
+});
+
+$('overlayDragBtn').addEventListener('click', () => {
+  overlayEditModeActive = !overlayEditModeActive;
+  updateOverlayDragButton();
+  syncOverlayPreviewMode();
+});
+
+$('overlayOffsetXSlider').addEventListener('input', (e) => {
+  overlayDraft.offsetX = parseInt(e.target.value, 10) || 0;
+  $('overlayOffsetXVal').textContent = `${overlayDraft.offsetX}px`;
+  pushOverlayDraftLive({ immediate: false });
+});
+
+$('overlayOffsetYSlider').addEventListener('input', (e) => {
+  overlayDraft.offsetY = parseInt(e.target.value, 10) || 0;
+  $('overlayOffsetYVal').textContent = `${overlayDraft.offsetY}px`;
+  pushOverlayDraftLive({ immediate: false });
+});
+
+$('overlayScaleSlider').addEventListener('input', (e) => {
+  const pct = parseInt(e.target.value, 10) || 100;
+  overlayDraft.scale = pct / 100;
+  $('overlayScaleVal').textContent = `${pct}%`;
+  pushOverlayDraftLive({ immediate: false });
+});
+
+$('overlayOpacitySlider').addEventListener('input', (e) => {
+  const raw = parseInt(e.target.value, 10);
+  const pct = Number.isFinite(raw) ? raw : 90;
+  overlayDraft.opacity = pct / 100;
+  $('overlayOpacityVal').textContent = `${pct}%`;
+  pushOverlayDraftLive({ immediate: false });
+});
+
+$('overlayBgOpacitySlider').addEventListener('input', (e) => {
+  const raw = parseInt(e.target.value, 10);
+  const pct = Number.isFinite(raw) ? raw : 70;
+  overlayDraft.bgOpacity = pct / 100;
+  $('overlayBgOpacityVal').textContent = `${pct}%`;
+  pushOverlayDraftLive({ immediate: false });
+});
+
+$('overlayFontSelect').addEventListener('change', (e) => {
+  overlayDraft.fontFamily = e.target.value;
+  pushOverlayDraftLive();
+});
+
+function openOverlayColorPicker(field, labelKey, previewTargetStatus) {
+  if (typeof window.openCustomColorPicker !== 'function') return;
+  if (previewTargetStatus) {
+    setOverlayPreviewStatus(previewTargetStatus);
+  }
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  const defaults = typeof DEFAULT_OVERLAY_SETTINGS !== 'undefined' ? DEFAULT_OVERLAY_SETTINGS : {};
+  const label = dict[labelKey] || field;
+  const sectionLabel = dict.settings_tab_overlay || 'Overlay';
+  window.openCustomColorPicker({
+    subtitle: `${sectionLabel} — ${label}`,
+    initialColor: overlayDraft[field],
+    defaultColor: defaults[field],
+    defaultLabel: dict.color_picker_reset_default || 'Varsayılan Renge Dön',
+    onChange: (hex) => {
+      overlayDraft[field] = hex;
+      syncOverlayColorInputs();
+      pushOverlayDraftLive({ persist: false });
+    },
+    onSave: (hex) => {
+      overlayDraft[field] = hex;
+      syncOverlayColorInputs();
+      pushOverlayDraftLive({ immediate: true });
+    },
+    onCancel: (orig) => {
+      overlayDraft[field] = orig;
+      syncOverlayColorInputs();
+      pushOverlayDraftLive({ persist: false });
+    }
+  });
+}
+
+$('overlayTextColorBtn')?.addEventListener('click', () => {
+  openOverlayColorPicker('textColor', 'overlay_color_text', null);
+});
+$('overlayRunningColorBtn')?.addEventListener('click', () => {
+  openOverlayColorPicker('runningColor', 'overlay_color_running', 'running');
+});
+$('overlayPausedColorBtn')?.addEventListener('click', () => {
+  openOverlayColorPicker('pausedColor', 'overlay_color_paused', 'paused');
+});
+
+$('overlayShowStatusTextCheckbox').addEventListener('change', (e) => {
+  overlayDraft.showStatusText = e.target.checked;
+  pushOverlayDraftLive();
+});
+$('overlayShowGameNameCheckbox').addEventListener('change', (e) => {
+  overlayDraft.showGameName = e.target.checked;
+  pushOverlayDraftLive();
+});
+
+document.querySelectorAll('#overlayTimerModeGroup .overlay-seg-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    overlayDraft.timerMode = btn.dataset.timerMode === 'total' ? 'total' : 'session';
+    pushOverlayDraftLive();
+    syncOverlayPreviewMode();
+    if (typeof syncOverlayStatus === 'function') syncOverlayStatus();
+  });
+});
+
+$('resetOverlaySettingsBtn')?.addEventListener('click', () => {
+  overlayEditModeActive = false;
+  stopOverlayHotkeyRecording();
+  setOverlayHotkeyFeedback(null, '');
+  overlayDraft = typeof normalizeOverlaySettings === 'function'
+    ? normalizeOverlaySettings({ enabled: overlayDraft.enabled })
+    : { ...overlayDraft };
+  populateOverlaySettingsUI();
+  populateDisplaySelect();
+  pushOverlayDraftLive();
+  syncOverlayPreviewMode();
+  if (typeof syncOverlayStatus === 'function') syncOverlayStatus();
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  toast(dict.toast_overlay_reset || '🔄 Overlay settings reset to defaults');
+});
+
+// Titlebar quick toggle & main process sync
+$('overlayToggleBtn')?.addEventListener('click', () => {
+  settings.overlay = normalizeOverlaySettings({
+    ...settings.overlay,
+    enabled: !(settings.overlay && settings.overlay.enabled)
+  });
+  saveSettings();
+  updateOverlayTitlebarBtn();
+  if (isElectron && window.electronAPI?.updateOverlayConfig) {
+    window.electronAPI.updateOverlayConfig(settings.overlay);
+  }
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  toast(settings.overlay.enabled
+    ? (dict.toast_overlay_enabled || '🟢 In-game overlay enabled')
+    : (dict.toast_overlay_disabled || '⚫ In-game overlay disabled'));
+});
+
+if (isElectron && window.electronAPI) {
+  window.electronAPI.onOverlayToggled?.((enabled) => {
+    settings.overlay = normalizeOverlaySettings({ ...settings.overlay, enabled: !!enabled });
+    if ($('settingsOverlay')?.classList.contains('open')) {
+      overlayDraft.enabled = !!enabled;
+      $('overlayEnabledCheckbox').checked = !!enabled;
+    }
+    saveSettings();
+    updateOverlayTitlebarBtn();
+  });
+
+  window.electronAPI.onOverlayPositionChanged?.((pos) => {
+    if ($('settingsOverlay')?.classList.contains('open')) {
+      overlayDraft = normalizeOverlaySettings({ ...overlayDraft, ...pos });
+      settings.overlay = { ...overlayDraft };
+      saveSettings();
+      syncOverlayControlsState();
+    } else {
+      settings.overlay = normalizeOverlaySettings({ ...settings.overlay, ...pos });
+      saveSettings();
+    }
+  });
+
+  window.electronAPI.onOverlayEditEnded?.(() => {
+    overlayEditModeActive = false;
+    syncOverlayPreviewMode();
+    updateOverlayDragButton();
+  });
+
+  window.electronAPI.onOverlayShortcutStatus?.((status) => {
+    lastShortcutStatus = status || null;
+    if ($('settingsOverlay')?.classList.contains('open') && !isRecordingOverlayHotkey) {
+      if (status && !status.ok) {
+        setOverlayHotkeyFeedback('error', getShortcutErrorMessage(status.reason));
+      }
+    }
+  });
+}
+
 $('settingsSave').addEventListener('click', () => {
   const oldLang = settings.lang;
   settings.afkTimeout    = parseInt(afkSliderEl.value);
@@ -181,13 +1099,18 @@ $('settingsSave').addEventListener('click', () => {
   settings.autoLaunchOnGame = $('autoLaunchOnGameCheckbox').checked;
   settings.closeToTray = $('closeToTrayCheckbox').checked;
   settings.lang = $('langSelect').value;
+  settings.overlay = typeof normalizeOverlaySettings === 'function'
+    ? normalizeOverlaySettings(settings.overlay)
+    : { ...settings.overlay };
   saveSettings();
+  updateOverlayTitlebarBtn();
   if (isElectron) {
     window.electronAPI.setStartup(settings.startMinimized, settings.startMinimized);
     window.electronAPI.setAutoLaunchOnGame(settings.autoLaunchOnGame);
     window.electronAPI.setCloseToTray(settings.closeToTray);
+    window.electronAPI.updateOverlayConfig?.(settings.overlay);
   }
-  $('settingsOverlay').classList.remove('open');
+  closeSettingsModal(true);
   applyLanguage();
   const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
   toast(dict.toast_settings_saved);
@@ -220,9 +1143,19 @@ $('resetSettingsBtn').addEventListener('click', () => {
       closeToTray: true,
       sidebarCollapsed: false,
       sidebarWidth: 240,
-      lang: navigator.language.startsWith('tr') ? 'tr' : 'en'
+      lang: navigator.language.startsWith('tr') ? 'tr' : 'en',
+      overlay: typeof normalizeOverlaySettings === 'function' ? normalizeOverlaySettings({}) : {}
     };
     saveSettings();
+    overlayEditModeActive = false;
+    stopOverlayHotkeyRecording();
+    setOverlayHotkeyFeedback(null, '');
+    overlayDraft = typeof normalizeOverlaySettings === 'function'
+      ? normalizeOverlaySettings(settings.overlay)
+      : { ...settings.overlay };
+    populateOverlaySettingsUI();
+    updateOverlayTitlebarBtn();
+    syncOverlayPreviewMode();
     afkSliderEl.value = settings.afkTimeout;
     afkValEl.textContent = fmtSec(settings.afkTimeout);
     $('altTabEnabledCheckbox').checked = !!settings.altTabEnabled;
@@ -241,6 +1174,7 @@ $('resetSettingsBtn').addEventListener('click', () => {
       window.electronAPI.setStartup(settings.startMinimized, settings.startMinimized);
       window.electronAPI.setAutoLaunchOnGame(settings.autoLaunchOnGame);
       window.electronAPI.setCloseToTray(settings.closeToTray);
+      window.electronAPI.updateOverlayConfig?.(settings.overlay);
     }
     applyLanguage();
     if (typeof applySidebarState === 'function') applySidebarState();
@@ -276,5 +1210,157 @@ $('deleteAllDataBtn').addEventListener('click', () => {
     showUndoToast(TRANSLATIONS[settings.lang || 'tr']?.toast_all_data_deleted || '🗑 All games and session history deleted', undoSnap);
   });
 });
+
+// ─── Per-Setting Reset (Right-Click Menu + Slider Double-Click) ───────────────
+(() => {
+  const menuEl = $('settingResetContextMenu');
+  const menuItemEl = $('settingResetMenuItem');
+  let pendingResetFn = null;
+
+  function hideSettingResetMenu() {
+    if (menuEl) menuEl.classList.add('hidden');
+    pendingResetFn = null;
+  }
+
+  function resetOverlayField(field, extraFn) {
+    const defaults = typeof DEFAULT_OVERLAY_SETTINGS !== 'undefined' ? DEFAULT_OVERLAY_SETTINGS : {};
+    if (overlayEditModeActive && field === 'position') {
+      overlayEditModeActive = false;
+      syncOverlayPreviewMode();
+    }
+    if (field === 'hotkey') {
+      stopOverlayHotkeyRecording();
+      setOverlayHotkeyFeedback(null, '');
+    }
+    overlayDraft[field] = defaults[field];
+    if (typeof extraFn === 'function') extraFn();
+    populateOverlaySettingsUI();
+    pushOverlayDraftLive();
+    if (field === 'timerMode') {
+      syncOverlayPreviewMode();
+      if (typeof syncOverlayStatus === 'function') syncOverlayStatus();
+    }
+  }
+
+  const RESET_HANDLERS = {
+    afkSlider: () => {
+      afkSliderEl.value = 600;
+      afkValEl.textContent = fmtSec(600);
+    },
+    altTabEnabledCheckbox: () => {
+      $('altTabEnabledCheckbox').checked = true;
+      syncAltTabControlsState();
+    },
+    altTabSlider: () => {
+      altTabSliderEl.value = 30;
+      altTabValEl.textContent = fmtAltTabSec(30);
+    },
+    autoSaveCheckbox: () => {
+      $('autoSaveCheckbox').checked = true;
+    },
+    minSessionSlider: () => {
+      minSessionSliderEl.value = 60;
+      minSessionValEl.textContent = fmtMinSessionSec(60);
+    },
+    startupCheckbox: () => {
+      $('startupCheckbox').checked = false;
+    },
+    autoLaunchOnGameCheckbox: () => {
+      $('autoLaunchOnGameCheckbox').checked = false;
+    },
+    closeToTrayCheckbox: () => {
+      $('closeToTrayCheckbox').checked = true;
+    },
+    langSelect: () => {
+      $('langSelect').value = navigator.language.startsWith('tr') ? 'tr' : 'en';
+    },
+    overlayEnabledCheckbox: () => resetOverlayField('enabled'),
+    overlayVisibilityGroup: () => resetOverlayField('visibility'),
+    overlayHotkeyCheckbox: () => resetOverlayField('hotkeyEnabled', () => {
+      if (!overlayDraft.hotkeyEnabled) {
+        stopOverlayHotkeyRecording();
+        setOverlayHotkeyFeedback(null, '');
+      }
+    }),
+    overlayHotkeyRecorderGroup: () => resetOverlayField('hotkey'),
+    overlayPosGrid: () => resetOverlayField('position', () => {
+      overlayDraft.customX = null;
+      overlayDraft.customY = null;
+    }),
+    overlayDisplaySelect: () => resetOverlayField('displayId', () => {
+      populateDisplaySelect();
+    }),
+    overlayOffsetXSlider: () => resetOverlayField('offsetX'),
+    overlayOffsetYSlider: () => resetOverlayField('offsetY'),
+    overlayScaleSlider: () => resetOverlayField('scale'),
+    overlayOpacitySlider: () => resetOverlayField('opacity'),
+    overlayBgOpacitySlider: () => resetOverlayField('bgOpacity'),
+    overlayFontSelect: () => resetOverlayField('fontFamily'),
+    overlayTextColorBtn: () => resetOverlayField('textColor'),
+    overlayRunningColorBtn: () => resetOverlayField('runningColor'),
+    overlayPausedColorBtn: () => resetOverlayField('pausedColor'),
+    overlayTimerModeGroup: () => resetOverlayField('timerMode'),
+    overlayShowStatusTextCheckbox: () => resetOverlayField('showStatusText'),
+    overlayShowGameNameCheckbox: () => resetOverlayField('showGameName')
+  };
+
+  function resolveResetTarget(el) {
+    if (!el) return null;
+    const directIds = ['overlayTextColorBtn', 'overlayRunningColorBtn', 'overlayPausedColorBtn', 'overlayHotkeyRecorderGroup'];
+    for (const id of directIds) {
+      if (el.closest(`#${id}`)) return RESET_HANDLERS[id];
+    }
+    const group = el.closest('.form-group');
+    if (!group) return null;
+    for (const [id, fn] of Object.entries(RESET_HANDLERS)) {
+      if (group.querySelector(`#${id}`)) return fn;
+    }
+    return null;
+  }
+
+  function runReset(fn) {
+    if (typeof fn !== 'function') return;
+    fn();
+    const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+    toast(dict.toast_setting_reset || '🔄 Setting reset to default');
+  }
+
+  $('settingsOverlay')?.addEventListener('contextmenu', (e) => {
+    const fn = resolveResetTarget(e.target);
+    if (!fn || !menuEl) return;
+    e.preventDefault();
+    pendingResetFn = fn;
+    menuEl.classList.remove('hidden');
+    const mw = menuEl.offsetWidth || 175;
+    const mh = menuEl.offsetHeight || 42;
+    const x = Math.min(e.clientX, window.innerWidth - mw - 8);
+    const y = Math.min(e.clientY, window.innerHeight - mh - 8);
+    menuEl.style.left = `${Math.max(8, x)}px`;
+    menuEl.style.top = `${Math.max(8, y)}px`;
+  });
+
+  menuItemEl?.addEventListener('click', () => {
+    const fn = pendingResetFn;
+    hideSettingResetMenu();
+    runReset(fn);
+  });
+
+  document.addEventListener('mousedown', (e) => {
+    if (menuEl && !menuEl.classList.contains('hidden') && !menuEl.contains(e.target)) {
+      hideSettingResetMenu();
+    }
+  });
+  window.addEventListener('blur', hideSettingResetMenu);
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') hideSettingResetMenu();
+  });
+
+  ['afkSlider', 'altTabSlider', 'minSessionSlider', 'overlayOffsetXSlider', 'overlayOffsetYSlider', 'overlayScaleSlider', 'overlayOpacitySlider', 'overlayBgOpacitySlider'].forEach(id => {
+    $(id)?.addEventListener('dblclick', () => {
+      if ($(id).disabled) return;
+      runReset(RESET_HANDLERS[id]);
+    });
+  });
+})();
 
 

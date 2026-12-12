@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GameTime Overlay</title>
+  <link rel="stylesheet" href="overlay.css" />
+</head>
+<body>
+  <div id="hudRoot" class="hud-root">
+    <div id="hudCard" class="hud-card status-idle">
+      <div class="hud-indicator" id="hudIndicator" aria-hidden="true"></div>
+      <div class="hud-main">
+        <div class="hud-game-name hidden" id="hudGameName">
+          <span class="hud-game-track" id="hudGameTrack">
+            <span class="hud-game-copy" id="hudGameCopyA"></span>
+          </span>
+        </div>
+        <div class="hud-timer-row">
+          <span class="hud-time" id="hudTime">00:00:00</span>
+          <span class="hud-status-badge" id="hudStatusBadge">DURDU</span>
+        </div>
+      </div>
+      <button type="button" class="hud-lock-btn hidden" id="hudLockBtn" title="Konumu Kilitle">✓</button>
+    </div>
+  </div>
+  <script src="overlay-layout.js"></script>
+  <script src="overlay.js"></script>
+</body>
+</html>

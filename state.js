@@ -5,6 +5,13 @@ const GAMES_KEY    = 'gtt_games_v4';
 const STATE_KEY    = 'gtt_state_v4';
 const SETTINGS_KEY = 'gtt_settings_v4';
 const isElectron   = typeof window !== 'undefined' && !!window.electronAPI;
+const _overlayLayout = (typeof require === 'function') ? require('./overlay-layout.js') : null;
+const _DEFAULT_OVERLAY_SETTINGS = _overlayLayout
+  ? _overlayLayout.DEFAULT_OVERLAY_SETTINGS
+  : (typeof DEFAULT_OVERLAY_SETTINGS !== 'undefined' ? DEFAULT_OVERLAY_SETTINGS : {});
+const _normalizeOverlaySettings = _overlayLayout
+  ? _overlayLayout.normalizeOverlaySettings
+  : (typeof normalizeOverlaySettings === 'function' ? normalizeOverlaySettings : (raw => ({ ..._DEFAULT_OVERLAY_SETTINGS, ...(raw || {}) })));
 if (typeof window !== 'undefined') {
   window.updateDownloadedState = false;
   window.lastUpdateStatus = null;
@@ -29,7 +36,8 @@ let settings = {
   closeToTray: true,
   sidebarCollapsed: false,
   sidebarWidth: 240,
-  lang: (typeof navigator !== 'undefined' && navigator.language && navigator.language.startsWith('tr')) ? 'tr' : 'en'
+  lang: (typeof navigator !== 'undefined' && navigator.language && navigator.language.startsWith('tr')) ? 'tr' : 'en',
+  overlay: _normalizeOverlaySettings({})
 };
 let selectedId   = null; // currently viewed game id
 let activeGameId = null; // game that has a running session
@@ -362,13 +370,18 @@ async function loadSettings() {
       lang: navigator.language.startsWith('tr') ? 'tr' : 'en',
       ...s,
       altTabEnabled: migratedAltTabEnabled,
-      altTabTimeout: migratedAltTabTimeout
+      altTabTimeout: migratedAltTabTimeout,
+      overlay: _normalizeOverlaySettings(s.overlay)
     };
   }
+  settings.overlay = _normalizeOverlaySettings(settings.overlay);
   if (isElectron) {
     window.electronAPI.setCloseToTray(settings.closeToTray !== false);
     if (window.electronAPI.setAutoLaunchOnGame) {
       window.electronAPI.setAutoLaunchOnGame(!!settings.autoLaunchOnGame);
+    }
+    if (window.electronAPI.updateOverlayConfig) {
+      window.electronAPI.updateOverlayConfig(settings.overlay);
     }
   }
 }
@@ -996,7 +1009,9 @@ if (typeof module !== 'undefined') {
     getMinSessionDurationMs,
     resolveHltbImage, addDlc,
     rgbToHsl, hslToRgb, relativeLuminance, extractAccentColorFromPixels, changeGameColor,
-    rgbToHex, rgbToHsv, hsvToRgb, parseCssColorToRgb, getContrastTextColor, setGameColor
+    rgbToHex, rgbToHsv, hsvToRgb, parseCssColorToRgb, getContrastTextColor, setGameColor,
+    DEFAULT_OVERLAY_SETTINGS: _DEFAULT_OVERLAY_SETTINGS,
+    normalizeOverlaySettings: _normalizeOverlaySettings
   };
 }
 

@@ -132,7 +132,10 @@ $('deleteGameBtn').addEventListener('click',()=>{
     saveGames(); selectedId=null;
     $('gamePage').classList.add('hidden');
     $('welcomeScreen').classList.remove('hidden');
-    renderSidebar(); showUndoToast(dict.toast_game_deleted, undoSnap, { reselectId: deletedId });
+    renderSidebar();
+    if (typeof syncOverlayStatus === 'function') syncOverlayStatus();
+    if (typeof window.refreshOverlayPreviewGame === 'function') window.refreshOverlayPreviewGame();
+    showUndoToast(dict.toast_game_deleted, undoSnap, { reselectId: deletedId });
   });
 });
 
@@ -499,6 +502,8 @@ $('deleteSelectedDlcsBtn').addEventListener('click', () => {
       renderSessionList();
       renderStats();
       renderSidebar();
+      if (typeof syncOverlayStatus === 'function') syncOverlayStatus();
+      if (typeof window.refreshOverlayPreviewGame === 'function') window.refreshOverlayPreviewGame();
       showUndoToast(dict.toast_selected_dlc_deleted, undoSnap);
     }
   );
@@ -1477,7 +1482,7 @@ $('newGameExeBrowseBtn').addEventListener('click', async () => {
 
 function switchTab(tab) {
   addTabActive=tab;
-  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===tab));
+  document.querySelectorAll('#addGameOverlay .tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===tab));
   $('paneManual').classList.toggle('hidden',tab!=='manual');
   $('paneScan').classList.toggle('hidden',tab!=='scan');
   
@@ -1488,7 +1493,7 @@ function switchTab(tab) {
     }, 50);
   }
 }
-document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>switchTab(t.dataset.tab)));
+document.querySelectorAll('#addGameOverlay .tab').forEach(t=>t.addEventListener('click',()=>switchTab(t.dataset.tab)));
 
 $('addGameConfirm').addEventListener('click', async()=>{
   const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
@@ -1755,6 +1760,9 @@ $('promptOverlay').addEventListener('click', (e) => {
 // Dismiss on Escape key
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (window.isRecordingOverlayHotkey?.()) {
+      return;
+    }
     if ($('confirmOverlay')?.classList.contains('open')) {
       $('confirmOverlay').classList.remove('open');
       confirmCb = null;
@@ -1767,6 +1775,8 @@ document.addEventListener('keydown', (e) => {
     } else if ($('promptOverlay')?.classList.contains('open')) {
       $('promptOverlay').classList.remove('open');
       promptCb = null;
+    } else if ($('settingsOverlay')?.classList.contains('open')) {
+      window.closeSettingsModal?.(false);
     } else if (undoEntry) {
       dismissUndo();
     }
@@ -2669,6 +2679,12 @@ async function init() {
   applyLanguage();
   applySidebarState();
   initTooltip();
+  if (typeof window.updateOverlayTitlebarBtn === 'function') {
+    window.updateOverlayTitlebarBtn();
+  }
+  if (typeof syncOverlayStatus === 'function') {
+    syncOverlayStatus();
+  }
   
   // Fetch and display dynamic app version in settings
   if (isElectron) {

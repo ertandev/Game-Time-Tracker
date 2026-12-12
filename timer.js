@@ -101,7 +101,68 @@ if (isElectron && typeof window !== 'undefined') {
   ensureTrayMenuIcons();
 }
 
+let lastOverlayStateKey = '';
+
+function formatOverlayGameTitle(g) {
+  if (!g || !g.name) return '';
+  const activeDlc = (g.activeDlcId && Array.isArray(g.dlcs))
+    ? g.dlcs.find(d => d.id === g.activeDlcId)
+    : null;
+  if (activeDlc && activeDlc.name) {
+    if (activeDlc.name.toLowerCase().includes(g.name.toLowerCase())) {
+      return activeDlc.name;
+    }
+    return `${g.name} • ${activeDlc.name}`;
+  }
+  return g.name;
+}
+
+function getOverlayDisplayDurationMs(g, mode) {
+  const sessionMs = activeState ? activeState.runningMs : 0;
+  if (mode === 'total') {
+    if (!g) return sessionMs;
+    const target = g.activeDlcId || null;
+    if (typeof getDlcTotalMs === 'function') {
+      return getDlcTotalMs(g, target);
+    }
+    return totalMs(g) + (activeGameId === g.id && activeState ? activeState.runningMs : 0);
+  }
+  return sessionMs;
+}
+
+if (typeof window !== 'undefined') {
+  window.formatOverlayGameTitle = formatOverlayGameTitle;
+  window.getOverlayDisplayDurationMs = getOverlayDisplayDurationMs;
+}
+
+function syncOverlayStatus() {
+  if (!isElectron || !window.electronAPI?.updateOverlayState) return;
+  let g = (activeState && activeGameId) ? gameById(activeGameId) : null;
+  if (!g && typeof selectedId !== 'undefined' && selectedId) {
+    g = gameById(selectedId);
+  }
+  let status = 'idle';
+  let pauseReason = null;
+  if (activeState && activeGameId) {
+    if (activeState.isPaused || activeState.isAutoPaused) {
+      status = 'paused';
+      pauseReason = activeState.isPaused ? 'manual' : (activeState.autoPauseReason || 'afk');
+    } else {
+      status = 'running';
+    }
+  }
+  const timerMode = (settings && settings.overlay && settings.overlay.timerMode) || 'session';
+  const gameName = formatOverlayGameTitle(g);
+  const timeText = fmtShort(getOverlayDisplayDurationMs(g, timerMode));
+  const lang = (settings && settings.lang) || 'tr';
+  const stateKey = `${status}|${pauseReason || ''}|${gameName}|${timeText}|${lang}`;
+  if (stateKey === lastOverlayStateKey) return;
+  lastOverlayStateKey = stateKey;
+  window.electronAPI.updateOverlayState({ status, pauseReason, gameName, timeText, lang });
+}
+
 function syncTrayStatus() {
+  syncOverlayStatus();
   if (!isElectron || !window.electronAPI?.updateTray) return;
   const g = activeGameId ? gameById(activeGameId) : null;
   let status = 'idle';

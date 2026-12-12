@@ -1,0 +1,294 @@
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/Orbitron-400.ttf') format('truetype'); }
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/Orbitron-600.ttf') format('truetype'); }
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/Orbitron-700.ttf') format('truetype'); }
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 900; font-display: swap; src: url('fonts/Orbitron-900.ttf') format('truetype'); }
+@font-face { font-family: 'Chakra Petch'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/ChakraPetch-Regular.ttf') format('truetype'); }
+@font-face { font-family: 'Chakra Petch'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/ChakraPetch-Medium.ttf') format('truetype'); }
+@font-face { font-family: 'Chakra Petch'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/ChakraPetch-SemiBold.ttf') format('truetype'); }
+@font-face { font-family: 'Chakra Petch'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/ChakraPetch-Bold.ttf') format('truetype'); }
+@font-face { font-family: 'Rajdhani'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/Rajdhani-SemiBold.ttf') format('truetype'); }
+@font-face { font-family: 'Rajdhani'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/Rajdhani-Bold.ttf') format('truetype'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/Inter-400.ttf') format('truetype'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/Inter-500.ttf') format('truetype'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/Inter-600.ttf') format('truetype'); }
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --hud-scale: 1;
+  --hud-opacity: 0.9;
+  --hud-bg-opacity: 0.7;
+  --hud-text-color: #ffffff;
+  --hud-running-color: #00ffa3;
+  --hud-paused-color: #ffaa00;
+  --hud-idle-color: #94a3b8;
+  --hud-state-color: var(--hud-idle-color);
+  --hud-font: 'Orbitron', monospace;
+}
+
+html, body {
+  background: transparent;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.hud-root {
+  display: inline-flex;
+  padding: 10px;
+  font-size: calc(16px * var(--hud-scale));
+  opacity: var(--hud-opacity);
+}
+
+.hud-card {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.56em;
+  padding: 0.42em 0.72em 0.42em 0.64em;
+  border-radius: 0.55em;
+  background: rgba(11, 15, 23, var(--hud-bg-opacity));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  font-family: var(--hud-font);
+  color: var(--hud-text-color);
+  white-space: nowrap;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.hud-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.35em;
+  bottom: 0.35em;
+  width: 0.18em;
+  border-radius: 0 0.18em 0.18em 0;
+  background: var(--hud-state-color);
+  box-shadow: 0 0 8px var(--hud-state-color);
+  opacity: 0.9;
+}
+
+.hud-card.status-running {
+  --hud-state-color: var(--hud-running-color);
+  border-color: color-mix(in srgb, var(--hud-running-color) 42%, rgba(255, 255, 255, 0.12));
+  box-shadow:
+    0 6px 22px rgba(0, 0, 0, 0.5),
+    0 0 16px color-mix(in srgb, var(--hud-running-color) 20%, transparent);
+}
+
+.hud-card.status-paused {
+  --hud-state-color: var(--hud-paused-color);
+  border-color: color-mix(in srgb, var(--hud-paused-color) 45%, rgba(255, 255, 255, 0.12));
+  box-shadow:
+    0 6px 22px rgba(0, 0, 0, 0.5),
+    0 0 14px color-mix(in srgb, var(--hud-paused-color) 18%, transparent);
+}
+
+.hud-card.status-idle {
+  --hud-state-color: var(--hud-idle-color);
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+/* Frameless Afterburner / RTSS style when background opacity is near 0 */
+.hud-card.is-frameless {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  padding: 0.24em 0.38em;
+}
+
+.hud-card.is-frameless::before {
+  display: none;
+}
+
+.hud-card.is-frameless .hud-time,
+.hud-card.is-frameless .hud-game-name,
+.hud-card.is-frameless .hud-status-badge {
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.95),
+    0 0 4px rgba(0, 0, 0, 0.9),
+    0 0 10px rgba(0, 0, 0, 0.65);
+}
+
+.hud-card.is-frameless .hud-indicator {
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.95));
+}
+
+.hud-card.is-frameless .hud-status-badge {
+  background: rgba(0, 0, 0, 0.36);
+  border-color: color-mix(in srgb, var(--hud-state-color) 55%, transparent);
+}
+
+/* Indicator icon */
+.hud-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0.92em;
+  height: 0.92em;
+  flex-shrink: 0;
+  color: var(--hud-state-color);
+}
+
+.hud-indicator svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hud-card.status-running .hud-indicator .hud-dot-core {
+  animation: hudPulse 1.8s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@keyframes hudPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.84);
+  }
+}
+
+.hud-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12em;
+  min-width: 0;
+}
+
+.hud-game-name {
+  position: relative;
+  font-family: 'Chakra Petch', 'Inter', sans-serif;
+  font-size: 0.62em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--hud-text-color) 76%, transparent);
+  width: 0;
+  min-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  line-height: 1.15;
+}
+
+.hud-game-track {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.hud-game-copy {
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.hud-game-name.is-marquee .hud-game-track {
+  animation: hudMarquee var(--marquee-duration, 8s) ease-in-out infinite;
+}
+
+@keyframes hudMarquee {
+  0%, 45% {
+    transform: translateX(0);
+  }
+  62%, 80% {
+    transform: translateX(var(--marquee-distance, 0px));
+  }
+  95%, 100% {
+    transform: translateX(0);
+  }
+}
+
+.hud-timer-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48em;
+}
+
+.hud-time {
+  font-size: 1.08em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: var(--hud-text-color);
+}
+
+.hud-card.status-paused .hud-time {
+  color: color-mix(in srgb, var(--hud-text-color) 78%, var(--hud-paused-color));
+}
+
+.hud-card.status-idle .hud-time {
+  color: color-mix(in srgb, var(--hud-text-color) 64%, #94a3b8);
+}
+
+.hud-status-badge {
+  font-family: 'Chakra Petch', 'Inter', sans-serif;
+  font-size: 0.54em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.18em 0.46em;
+  border-radius: 0.35em;
+  line-height: 1.1;
+  color: var(--hud-state-color);
+  background: color-mix(in srgb, var(--hud-state-color) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--hud-state-color) 42%, transparent);
+}
+
+/* Edit / Drag Mode */
+.hud-card.is-edit-mode {
+  cursor: grab;
+  border: 1.5px dashed #00ffa3 !important;
+  background: rgba(11, 15, 23, max(0.75, var(--hud-bg-opacity))) !important;
+  box-shadow:
+    0 0 0 2px rgba(0, 255, 163, 0.2),
+    0 10px 26px rgba(0, 0, 0, 0.65) !important;
+}
+
+.hud-card.is-edit-mode:active {
+  cursor: grabbing;
+}
+
+.hud-lock-btn {
+  margin-left: 0.28em;
+  width: 1.55em;
+  height: 1.55em;
+  border-radius: 0.42em;
+  border: 1px solid rgba(0, 255, 163, 0.55);
+  background: rgba(0, 255, 163, 0.18);
+  color: #00ffa3;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.72em;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.hud-lock-btn:hover {
+  background: #00ffa3;
+  color: #0b0f17;
+}
+
+.hud-lock-btn:active {
+  transform: scale(0.92);
+}

@@ -35,7 +35,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
   fetchGameRatings: (gameName) => ipcRenderer.invoke('fetch-game-ratings', gameName),
   getChildProcesses: (parentExeName) => ipcRenderer.invoke('get-child-processes', parentExeName),
   checkGameRunning: (args) => ipcRenderer.invoke('check-game-running', args),
-  onPowerEvent: (cb) => ipcRenderer.on('power-event', (_, data) => cb(data))
+  onPowerEvent: (cb) => ipcRenderer.on('power-event', (_, data) => cb(data)),
+  updateOverlayConfig: (cfg) => ipcRenderer.send('overlay-update-config', cfg),
+  updateOverlayState: (st) => ipcRenderer.send('overlay-update-state', st),
+  setOverlayPreview: (opts) => ipcRenderer.send('overlay-set-preview', opts),
+  getDisplays: () => ipcRenderer.invoke('overlay-get-displays'),
+  onOverlayToggled: (cb) => ipcRenderer.on('overlay-toggled', (_, enabled) => cb(enabled)),
+  onOverlayPositionChanged: (cb) => ipcRenderer.on('overlay-position-changed', (_, pos) => cb(pos)),
+  onOverlayEditEnded: (cb) => ipcRenderer.on('overlay-edit-ended', () => cb()),
+  testOverlayShortcut: (accelerator) => ipcRenderer.invoke('overlay-test-shortcut', accelerator),
+  suspendOverlayShortcut: (suspend) => ipcRenderer.send('overlay-suspend-shortcut', suspend),
+  onOverlayShortcutStatus: (cb) => ipcRenderer.on('overlay-shortcut-status', (_, status) => cb(status))
 });
 
 

@@ -2,9 +2,21 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
 // Import project modules
 const { TRANSLATIONS } = require('../i18n.js');
+const {
+  DEFAULT_OVERLAY_SETTINGS,
+  normalizeOverlaySettings,
+  computeOverlayBounds,
+  shouldShowOverlay,
+  sortDisplaysForUI,
+  OVERLAY_FONTS,
+  OVERLAY_POSITIONS,
+  OVERLAY_THEME_PRESETS
+} = require('../overlay-layout.js');
 const {
   msToHMS, fmtDur, fmtShort, fmtCompactDuration, parseDurationInput, fmtSessionTime, todayKey, yesterdayKey, toLocalDateKey, genId,
   totalMs, todayMs, bestMs, filteredTotalMs, filteredTodayMs, filteredBestMs, filteredSessionCount,
@@ -506,5 +518,145 @@ test('getMinSessionDurationMs clamps between 0 and 10 minutes and formats cleanl
     settings.minSessionDuration = originalMin;
     settings.lang = originalLang;
   }
+});
+
+// ─── 16. In-Game Overlay Layout & Normalization Tests ─────────────────────────
+test('normalizeOverlaySettings clamps ranges, expands 3-digit hex, and falls back invalid options', () => {
+  const defaults = normalizeOverlaySettings();
+  assert.deepEqual(defaults, DEFAULT_OVERLAY_SETTINGS);
+
+  const custom = normalizeOverlaySettings({
+    enabled: true,
+    visibility: 'invalid-vis',
+    position: 'nowhere',
+    offsetX: -50,
+    offsetY: 999,
+    scale: 5.5,
+    opacity: 0.05,
+    bgOpacity: 2.0,
+    textColor: '#AbC',
+    runningColor: 'not-a-color',
+    pausedColor: '#123456',
+    fontFamily: 'Comic Sans MS',
+    customX: 120.6,
+    customY: 45.2,
+    showStatusText: false,
+    showGameName: true,
+    hotkeyEnabled: false
+  });
+
+  assert.equal(custom.enabled, true);
+  assert.equal(custom.visibility, 'active');
+  assert.equal(custom.position, 'top-left');
+  assert.equal(custom.offsetX, 0);
+  assert.equal(custom.offsetY, 300);
+  assert.equal(custom.scale, 2.0);
+  assert.equal(custom.opacity, 0.25);
+  assert.equal(custom.bgOpacity, 0.95);
+  assert.equal(custom.textColor, '#aabbcc');
+  assert.equal(custom.runningColor, DEFAULT_OVERLAY_SETTINGS.runningColor);
+  assert.equal(custom.pausedColor, '#123456');
+  assert.equal(custom.fontFamily, DEFAULT_OVERLAY_SETTINGS.fontFamily);
+  assert.equal(custom.customX, 121);
+  assert.equal(custom.customY, 45);
+  assert.equal(custom.showStatusText, false);
+  assert.equal(custom.showGameName, true);
+  assert.equal(custom.hotkeyEnabled, false);
+  assert.ok(OVERLAY_FONTS.includes('Rajdhani'));
+  assert.ok(OVERLAY_POSITIONS.includes('custom'));
+  assert.ok(OVERLAY_THEME_PRESETS.length >= 6);
+});
+
+test('computeOverlayBounds computes all 6 anchors, multi-monitor selection, and clamps custom coordinates', () => {
+  const primary = {
+    id: 1,
+    bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+    workArea: { x: 0, y: 0, width: 1920, height: 1040 }
+  };
+  const secondary = {
+    id: 2,
+    bounds: { x: 1920, y: 0, width: 2560, height: 1440 },
+    workArea: { x: 1920, y: 0, width: 2560, height: 1400 }
+  };
+  const size = { width: 200, height: 60 };
+
+  assert.deepEqual(
+    computeOverlayBounds(primary, size, { position: 'top-left', offsetX: 20, offsetY: 20 }, [primary]),
+    { x: 20, y: 20, width: 200, height: 60 }
+  );
+  assert.deepEqual(
+    computeOverlayBounds(primary, size, { position: 'top-center', offsetX: 20, offsetY: 25 }, [primary]),
+    { x: 860, y: 25, width: 200, height: 60 }
+  );
+  assert.deepEqual(
+    computeOverlayBounds(primary, size, { position: 'top-right', offsetX: 20, offsetY: 20 }, [primary]),
+    { x: 1700, y: 20, width: 200, height: 60 }
+  );
+  assert.deepEqual(
+    computeOverlayBounds(primary, size, { position: 'middle-left', offsetX: 25, offsetY: 20 }, [primary]),
+    { x: 25, y: 490, width: 200, height: 60 }
+  );
+  assert.deepEqual(
+    computeOverlayBounds(primary, size, { position: 'middle-right', offsetX: 25, offsetY: 20 }, [primary]),
+    { x: 1695, y: 490, width: 200, height: 60 }
+  );
+  assert.deepEqual(
+    computeOverlayBounds(primary, size, { position: 'bottom-left', offsetX: 15, offsetY: 30 }, [primary]),
+    { x: 15, y: 950, width: 200, height: 60 }
+  );
+  assert.deepEqual(
+    computeOverlayBounds(primary, size, { position: 'bottom-center', offsetX: 20, offsetY: 20 }, [primary]),
+    { x: 860, y: 960, width: 200, height: 60 }
+  );
+  assert.deepEqual(
+    computeOverlayBounds(primary, size, { position: 'bottom-right', offsetX: 20, offsetY: 20 }, [primary]),
+    { x: 1700, y: 960, width: 200, height: 60 }
+  );
+
+  // Secondary monitor anchor
+  assert.deepEqual(
+    computeOverlayBounds(primary, size, { position: 'top-right', displayId: 2, offsetX: 40, offsetY: 30 }, [primary, secondary]),
+    { x: 4240, y: 30, width: 200, height: 60 }
+  );
+
+  // Disconnected display falls back to primary
+  assert.deepEqual(
+    computeOverlayBounds(primary, size, { position: 'top-left', displayId: 999, offsetX: 10, offsetY: 10 }, [primary]),
+    { x: 10, y: 10, width: 200, height: 60 }
+  );
+
+  // Custom coordinates clamp cleanly inside display bounds
+  assert.deepEqual(
+    computeOverlayBounds(primary, size, { position: 'custom', customX: -50, customY: 2000 }, [primary]),
+    { x: 0, y: 1020, width: 200, height: 60 }
+  );
+});
+
+test('shouldShowOverlay evaluates visibility matrix and forceVisible flag accurately', () => {
+  assert.equal(shouldShowOverlay({ enabled: false, visibility: 'always' }, 'running', false), false);
+  assert.equal(shouldShowOverlay({ enabled: false, visibility: 'active' }, 'idle', true), true);
+
+  assert.equal(shouldShowOverlay({ enabled: true, visibility: 'active' }, 'idle', false), false);
+  assert.equal(shouldShowOverlay({ enabled: true, visibility: 'active' }, 'running', false), true);
+  assert.equal(shouldShowOverlay({ enabled: true, visibility: 'active' }, 'paused', false), true);
+
+  assert.equal(shouldShowOverlay({ enabled: true, visibility: 'always' }, 'idle', false), true);
+  assert.equal(shouldShowOverlay({ enabled: true, visibility: 'always' }, 'running', false), true);
+});
+
+test('overlay files exist in workspace root', () => {
+  const rootDir = path.join(__dirname, '..');
+  for (const file of ['overlay.html', 'overlay.css', 'overlay.js', 'overlay-preload.js', 'overlay-layout.js']) {
+    assert.equal(fs.existsSync(path.join(rootDir, file)), true, `${file} should exist`);
+  }
+});
+
+test('sortDisplaysForUI puts primary monitor first and sorts remaining displays spatially', () => {
+  const secondaryRight = { id: 500, bounds: { x: 1920, y: 0, width: 1920, height: 1080 } };
+  const primaryCenter = { id: 100, bounds: { x: 0, y: 0, width: 1920, height: 1080 } };
+  const tertiaryLeft = { id: 300, bounds: { x: -1920, y: 0, width: 1920, height: 1080 } };
+
+  const sorted = sortDisplaysForUI([secondaryRight, tertiaryLeft, primaryCenter], 100);
+  assert.deepEqual(sorted.map(d => d.id), [100, 300, 500]);
 });
 

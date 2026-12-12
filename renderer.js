@@ -1031,6 +1031,11 @@ function triggerGameSwitchAnimation(direction = 'down') {
   }, 960);
 }
 
+function notifyOverlayTargetChanged() {
+  if (typeof syncOverlayStatus === 'function') syncOverlayStatus();
+  if (typeof window.refreshOverlayPreviewGame === 'function') window.refreshOverlayPreviewGame();
+}
+
 function selectGame(id) {
   const prevId = selectedId;
   const pageEl = $('gamePage');
@@ -1073,6 +1078,7 @@ function selectGame(id) {
     if (mainEl) mainEl.scrollTop = 0;
     triggerGameSwitchAnimation(switchDir);
   }
+  notifyOverlayTargetChanged();
 }
 
 function renderGameHeader() {
@@ -1218,6 +1224,7 @@ function renderStats() {
   applyStatDurDisplay($('statBest'), best);
   $('statCount').textContent = count;
   updateDlcTotals();
+  if (typeof syncOverlayStatus === 'function') syncOverlayStatus();
 }
 
 function renderSessionTabs(g) {
@@ -1740,6 +1747,7 @@ function renderDlcSection() {
     renderStats();
     renderSidebar();
     renderHltbSection();
+    notifyOverlayTargetChanged();
   });
 
   el.appendChild(mainItem);
@@ -1823,6 +1831,7 @@ function renderDlcSection() {
             renderSessionList();
             renderStats();
             renderSidebar();
+            notifyOverlayTargetChanged();
             showUndoToast(dict.toast_dlc_deleted, undoSnap);
           });
         });
@@ -1852,6 +1861,7 @@ function renderDlcSection() {
           renderStats();
           renderSidebar();
           renderHltbSection();
+          notifyOverlayTargetChanged();
         });
       }
 
@@ -2736,6 +2746,7 @@ let wheelBaseCanvas = null;
 let wheelBaseDpr = 0;
 let colorPickerEventsBound = false;
 let colorPickerGameId = null;
+let colorPickerCustomSession = null;
 let colorPickerOriginalColor = '';
 let colorPickerOriginalIsCustom = false;
 let colorPickerUsingCoverAuto = false;
@@ -2878,15 +2889,23 @@ function syncColorPickerUI(skipField = null) {
 
   const autoBtn = $('colorPickerAutoBtn');
   if (autoBtn) {
-    const curGame = colorPickerGameId ? gameById(colorPickerGameId) : null;
-    const coverRgb = curGame?.coverColor ? parseCssColorToRgb(curGame.coverColor) : null;
-    const coverHex = coverRgb ? rgbToHex(coverRgb.r, coverRgb.g, coverRgb.b) : null;
-    autoBtn.classList.toggle('is-active', Boolean(colorPickerUsingCoverAuto || (coverHex && coverHex === hex)));
+    if (colorPickerCustomSession?.defaultColor) {
+      const defRgb = parseCssColorToRgb(colorPickerCustomSession.defaultColor);
+      const defHex = defRgb ? rgbToHex(defRgb.r, defRgb.g, defRgb.b) : null;
+      autoBtn.classList.toggle('is-active', Boolean(defHex && defHex === hex));
+    } else {
+      const curGame = colorPickerGameId ? gameById(colorPickerGameId) : null;
+      const coverRgb = curGame?.coverColor ? parseCssColorToRgb(curGame.coverColor) : null;
+      const coverHex = coverRgb ? rgbToHex(coverRgb.r, coverRgb.g, coverRgb.b) : null;
+      autoBtn.classList.toggle('is-active', Boolean(colorPickerUsingCoverAuto || (coverHex && coverHex === hex)));
+    }
   }
 
   renderColorWheel();
   if (colorPickerGameId) {
     applyColorValueToUI(colorPickerGameId, hex);
+  } else if (colorPickerCustomSession?.onChange) {
+    colorPickerCustomSession.onChange(hex);
   }
 }
 
@@ -2957,6 +2976,15 @@ function renderColorPickerSwatches(g) {
 }
 
 async function saveColorPickerModal() {
+  if (colorPickerCustomSession) {
+    const { r, g: gr, b } = hsvToRgb(pickerHsv.h, pickerHsv.s, pickerHsv.v);
+    const hex = rgbToHex(r, gr, b);
+    const session = colorPickerCustomSession;
+    colorPickerCustomSession = null;
+    $('colorPickerOverlay')?.classList.remove('open');
+    session.onSave?.(hex);
+    return;
+  }
   if (!colorPickerGameId) return;
   const targetId = colorPickerGameId;
   const g = gameById(targetId);
@@ -2972,6 +3000,14 @@ async function saveColorPickerModal() {
 }
 
 function cancelColorPickerModal() {
+  if (colorPickerCustomSession) {
+    const session = colorPickerCustomSession;
+    const orig = colorPickerOriginalColor;
+    colorPickerCustomSession = null;
+    $('colorPickerOverlay')?.classList.remove('open');
+    session.onCancel?.(orig);
+    return;
+  }
   if (!colorPickerGameId) return;
   const targetId = colorPickerGameId;
   const origColor = colorPickerOriginalColor;
@@ -3138,6 +3174,14 @@ function bindColorPickerEvents() {
   }
 
   $('colorPickerAutoBtn')?.addEventListener('click', async () => {
+    if (colorPickerCustomSession?.defaultColor) {
+      const rgb = parseCssColorToRgb(colorPickerCustomSession.defaultColor);
+      if (!rgb) return;
+      pickerHsv = rgbToHsv(rgb.r, rgb.g, rgb.b);
+      colorPickerUsingCoverAuto = false;
+      syncColorPickerUI();
+      return;
+    }
     const btn = $('colorPickerAutoBtn');
     const g = colorPickerGameId ? gameById(colorPickerGameId) : null;
     if (!g) return;
@@ -3176,10 +3220,12 @@ function bindColorPickerEvents() {
 function openColorPickerModal(g) {
   if (!g) return;
   bindColorPickerEvents();
+  if (colorPickerCustomSession) cancelColorPickerModal();
   if (colorPickerGameId && colorPickerGameId !== g.id) {
     applyColorValueToUI(colorPickerGameId, colorPickerOriginalColor);
   }
 
+  colorPickerCustomSession = null;
   colorPickerGameId = g.id;
   colorPickerOriginalColor = g.color || gameColor(Math.max(0, games.indexOf(g)));
   colorPickerOriginalIsCustom = !!g.isCustomColor;
@@ -3192,6 +3238,11 @@ function openColorPickerModal(g) {
   if (nameEl) nameEl.textContent = g.name || '';
   const origSwatch = $('colorSwatchOriginal');
   if (origSwatch) origSwatch.style.background = colorPickerOriginalColor;
+  const autoLabel = $('colorPickerAutoBtn')?.querySelector('.color-auto-reset-label');
+  if (autoLabel) {
+    const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+    autoLabel.textContent = dict.color_picker_reset_cover || 'Kapak Rengine Dön';
+  }
 
   const rgb = parseCssColorToRgb(colorPickerOriginalColor);
   pickerHsv = rgb ? rgbToHsv(rgb.r, rgb.g, rgb.b) : { h: 162, s: 1, v: 1 };
@@ -3202,7 +3253,52 @@ function openColorPickerModal(g) {
   $('colorPickerOverlay')?.classList.add('open');
 }
 
+function openCustomColorPicker({ subtitle, initialColor, defaultColor, defaultLabel, onChange, onSave, onCancel }) {
+  bindColorPickerEvents();
+  if (colorPickerGameId || colorPickerCustomSession) {
+    cancelColorPickerModal();
+  }
+
+  colorPickerGameId = null;
+  colorPickerCustomSession = { defaultColor: defaultColor || null, onChange, onSave, onCancel };
+  colorPickerOriginalColor = initialColor || '#ffffff';
+  colorPickerOriginalIsCustom = true;
+  colorPickerUsingCoverAuto = false;
+  colorPickerDragOffset = { x: 0, y: 0 };
+
+  const box = $('colorPickerBox');
+  if (box) box.style.transform = '';
+  const nameEl = $('colorPickerGameName');
+  if (nameEl) nameEl.textContent = subtitle || '';
+  const origSwatch = $('colorSwatchOriginal');
+  if (origSwatch) origSwatch.style.background = colorPickerOriginalColor;
+
+  const rgb = parseCssColorToRgb(colorPickerOriginalColor);
+  pickerHsv = rgb ? rgbToHsv(rgb.r, rgb.g, rgb.b) : { h: 162, s: 1, v: 1 };
+
+  renderColorPickerSwatches(null);
+
+  const autoBtn = $('colorPickerAutoBtn');
+  if (autoBtn) {
+    if (defaultColor) {
+      autoBtn.style.display = 'flex';
+      autoBtn.style.setProperty('--auto-cover-color', defaultColor);
+      const autoLabel = autoBtn.querySelector('.color-auto-reset-label');
+      if (autoLabel) {
+        const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+        autoLabel.textContent = defaultLabel || dict.color_picker_reset_default || 'Varsayılan Renge Dön';
+      }
+    } else {
+      autoBtn.style.display = 'none';
+    }
+  }
+
+  syncColorPickerUI();
+  $('colorPickerOverlay')?.classList.add('open');
+}
+
 window.openColorPickerModal = openColorPickerModal;
+window.openCustomColorPicker = openCustomColorPicker;
 window.cancelColorPickerModal = cancelColorPickerModal;
 
 async function handleChangeColor(g) {
@@ -3221,6 +3317,7 @@ async function handleRenameGame(g) {
       if (selectedId === g.id) {
         renderGameHeader();
       }
+      notifyOverlayTargetChanged();
       toast(settings.lang === 'tr' ? 'Oyun yeniden adlandırıldı' : 'Game renamed');
     }
   }, defaultName);
@@ -3256,6 +3353,7 @@ async function handleDeleteGame(g) {
       $('welcomeScreen').classList.remove('hidden');
     }
     renderSidebar();
+    notifyOverlayTargetChanged();
     showUndoToast(dict.toast_game_deleted, undoSnap, wasSelected ? { reselectId: g.id } : {});
   });
 }
