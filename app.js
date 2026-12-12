@@ -136,18 +136,231 @@ $('deleteGameBtn').addEventListener('click',()=>{
   });
 });
 
-$('addDlcBtn').addEventListener('click', () => {
-  if (!selectedId) return;
+// ─── Add DLC Modal ────────────────────────────────────────────────────────────
+let selectedDlcHltbData = null;
+let addDlcSearchSeq = 0;
+let addDlcHltbTimeout = null;
+
+function setDlcHltbStatusSelected(text) {
+  renderHltbStatusBadge($('newDlcHltbStatus'), text);
+}
+
+function openAddDlcModal() {
+  if (!selectedId || !gameById(selectedId)) return;
   const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
-  showPrompt(dict.dlc_add_prompt_title, dict.dlc_add_prompt_label, '', async (name) => {
-    if (!name || !name.trim()) {
-      toast(dict.toast_err_dlc_name);
+  clearTimeout(addDlcHltbTimeout);
+  addDlcSearchSeq++;
+  selectedDlcHltbData = null;
+
+  $('newDlcName').value = '';
+  $('newDlcHltbGroup').style.display = 'none';
+  $('newDlcHltbResults').textContent = '';
+  $('newDlcHltbStatus').textContent = '';
+  $('newDlcHltbStatus').style.display = 'none';
+
+  const searchBtn = $('newDlcHltbSearchBtn');
+  const searchBtnText = $('newDlcHltbSearchBtnText');
+  if (searchBtn) {
+    searchBtn.disabled = false;
+    searchBtn.style.display = isElectron ? 'inline-flex' : 'none';
+  }
+  if (searchBtnText) {
+    searchBtnText.textContent = dict.hltb_button_search;
+  }
+
+  const modalBody = $('addDlcOverlay')?.querySelector('.modal-body');
+  if (modalBody) modalBody.scrollTop = 0;
+
+  $('addDlcOverlay').classList.add('open');
+  setTimeout(() => $('newDlcName')?.focus(), 50);
+}
+
+function closeAddDlcModal() {
+  clearTimeout(addDlcHltbTimeout);
+  addDlcSearchSeq++;
+  $('addDlcOverlay')?.classList.remove('open');
+}
+
+async function searchAddDlcHltb(query) {
+  query = (query || '').trim();
+  if (!query || !isElectron) {
+    if (!selectedDlcHltbData) {
+      $('newDlcHltbGroup').style.display = 'none';
+      $('newDlcHltbResults').textContent = '';
+    }
+    return;
+  }
+
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  $('newDlcHltbGroup').style.display = 'block';
+
+  const container = $('newDlcHltbResults');
+  container.innerHTML = `<p class="scan-hint">${dict.hltb_searching}</p>`;
+
+  const btn = $('newDlcHltbSearchBtn');
+  const btnText = $('newDlcHltbSearchBtnText') || btn;
+  if (btn) btn.disabled = true;
+  if (btnText) btnText.textContent = dict.hltb_fetching;
+
+  const currentSeq = ++addDlcSearchSeq;
+
+  try {
+    const results = await window.electronAPI.fetchHltbTime(query);
+    if (currentSeq !== addDlcSearchSeq) return;
+
+    if (btn) btn.disabled = false;
+    if (btnText) btnText.textContent = dict.hltb_button_search;
+
+    if (!results || results.length === 0) {
+      container.innerHTML = `<p class="scan-hint">${dict.hltb_no_results}</p>`;
       return;
     }
-    await addDlc(selectedId, name.trim());
-    renderDlcSection();
-    toast(dict.toast_dlc_added.replace('NAME', name.trim()));
-  });
+
+    container.textContent = '';
+    results.forEach(res => {
+      const item = document.createElement('div');
+      item.className = 'hltb-result-item';
+      const isSelected = selectedDlcHltbData && String(selectedDlcHltbData.id) === String(res.game_id);
+      if (isSelected) {
+        item.classList.add('selected');
+      }
+
+      if (res.game_image) {
+        const img = document.createElement('img');
+        img.className = 'hltb-result-item-img';
+        img.src = resolveHltbImage(res.game_image);
+        item.appendChild(img);
+      }
+
+      const info = document.createElement('div');
+      info.className = 'hltb-result-info';
+
+      const title = document.createElement('span');
+      title.className = 'hltb-result-title';
+      title.textContent = res.game_name;
+      info.appendChild(title);
+
+      const subtitle = document.createElement('span');
+      subtitle.className = 'hltb-result-subtitle';
+      const release = res.release_world ? `, ${res.release_world}` : '';
+      const platform = res.profile_platform ? ` (${res.profile_platform})` : '';
+      subtitle.textContent = `${res.game_type}${release}${platform}`;
+      info.appendChild(subtitle);
+
+      item.appendChild(info);
+
+      const resBtn = document.createElement('button');
+      resBtn.type = 'button';
+      resBtn.className = 'hltb-result-btn' + (isSelected ? ' is-selected' : '');
+      if (isSelected) {
+        resBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="12" height="12" style="stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;"><polyline points="20 6 9 17 4 12"></polyline></svg><span>${dict.selected || (settings.lang === 'tr' ? 'Seçildi' : 'Selected')}</span>`;
+      } else {
+        resBtn.innerHTML = `<span>${dict.select || (settings.lang === 'tr' ? 'Seç' : 'Select')}</span>`;
+      }
+      item.appendChild(resBtn);
+
+      item.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isAlreadySelected = item.classList.contains('selected');
+
+        container.querySelectorAll('.hltb-result-item').forEach(x => {
+          x.classList.remove('selected');
+          const otherBtn = x.querySelector('.hltb-result-btn');
+          if (otherBtn) {
+            otherBtn.classList.remove('is-selected');
+            otherBtn.innerHTML = `<span>${dict.select || (settings.lang === 'tr' ? 'Seç' : 'Select')}</span>`;
+          }
+        });
+
+        if (isAlreadySelected) {
+          selectedDlcHltbData = null;
+          $('newDlcHltbStatus').textContent = '';
+          $('newDlcHltbStatus').style.display = 'none';
+        } else {
+          item.classList.add('selected');
+          resBtn.classList.add('is-selected');
+          resBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="12" height="12" style="stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;"><polyline points="20 6 9 17 4 12"></polyline></svg><span>${dict.selected || (settings.lang === 'tr' ? 'Seçildi' : 'Selected')}</span>`;
+          selectedDlcHltbData = {
+            id: res.game_id,
+            name: res.game_name,
+            main: res.comp_main,
+            plus: res.comp_plus,
+            completionist: res.comp_100,
+            image: res.game_image,
+            rating: res.review_score
+          };
+          $('newDlcName').value = res.game_name;
+          setDlcHltbStatusSelected(dict.hltb_status_matched);
+        }
+      });
+
+      container.appendChild(item);
+    });
+  } catch (err) {
+    if (currentSeq !== addDlcSearchSeq) return;
+    console.error('Failed to search HLTB in Add DLC modal:', err);
+    if (btn) btn.disabled = false;
+    if (btnText) btnText.textContent = dict.hltb_button_search;
+    container.innerHTML = `<p class="scan-hint">${dict.toast_hltb_fetch_failed}</p>`;
+  }
+}
+
+$('addDlcBtn').addEventListener('click', openAddDlcModal);
+$('addDlcClose').addEventListener('click', closeAddDlcModal);
+$('addDlcCancel').addEventListener('click', closeAddDlcModal);
+$('addDlcOverlay').addEventListener('click', (e) => {
+  if (e.target === $('addDlcOverlay')) closeAddDlcModal();
+});
+
+$('newDlcName').addEventListener('input', () => {
+  const val = $('newDlcName').value.trim();
+  clearTimeout(addDlcHltbTimeout);
+
+  if (!val) {
+    addDlcSearchSeq++;
+    selectedDlcHltbData = null;
+    $('newDlcHltbStatus').textContent = '';
+    $('newDlcHltbStatus').style.display = 'none';
+    $('newDlcHltbGroup').style.display = 'none';
+    $('newDlcHltbResults').textContent = '';
+    return;
+  }
+
+  if (val.length >= 2 && isElectron) {
+    addDlcHltbTimeout = setTimeout(() => {
+      searchAddDlcHltb(val);
+    }, 500);
+  } else if (!selectedDlcHltbData) {
+    $('newDlcHltbGroup').style.display = 'none';
+    $('newDlcHltbResults').textContent = '';
+  }
+});
+
+$('newDlcName').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    $('addDlcConfirm').click();
+  }
+});
+
+$('newDlcHltbSearchBtn').addEventListener('click', () => {
+  clearTimeout(addDlcHltbTimeout);
+  searchAddDlcHltb($('newDlcName').value);
+});
+
+$('addDlcConfirm').addEventListener('click', async () => {
+  if (!selectedId) return;
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  const name = $('newDlcName').value.trim();
+  if (!name) {
+    toast(dict.toast_err_dlc_name);
+    return;
+  }
+  await addDlc(selectedId, name, selectedDlcHltbData?.image || null, selectedDlcHltbData || null);
+  closeAddDlcModal();
+  renderDlcSection();
+  renderSessionList();
+  toast(dict.toast_dlc_added.replace('NAME', name));
 });
 
 $('selectDlcsBtn').addEventListener('click', () => {
@@ -249,8 +462,7 @@ let manualSelectedPath = null;
 let manualSelectedIcon = null;
 let isNameManuallyEdited = false;
 
-function setHltbStatusSelected(text) {
-  const statusSpan = $('newGameHltbStatus');
+function renderHltbStatusBadge(statusSpan, text) {
   if (!statusSpan) return;
   statusSpan.textContent = '';
   statusSpan.style.display = 'inline-flex';
@@ -270,6 +482,10 @@ function setHltbStatusSelected(text) {
   
   statusSpan.appendChild(icon);
   statusSpan.appendChild(txtNode);
+}
+
+function setHltbStatusSelected(text) {
+  renderHltbStatusBadge($('newGameHltbStatus'), text);
 }
 
 async function searchAddGameHltb(query) {
@@ -1495,6 +1711,8 @@ document.addEventListener('keydown', (e) => {
       window.cancelColorPickerModal?.();
     } else if ($('sessionNoteOverlay')?.classList.contains('open')) {
       closeSessionNoteModal();
+    } else if ($('addDlcOverlay')?.classList.contains('open')) {
+      closeAddDlcModal();
     } else if ($('promptOverlay')?.classList.contains('open')) {
       $('promptOverlay').classList.remove('open');
       promptCb = null;

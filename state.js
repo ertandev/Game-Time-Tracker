@@ -702,16 +702,19 @@ function resolveHltbImage(img) {
   return 'https://howlongtobeat.com/games/' + img;
 }
 
-async function addDlc(gameId, name, image = null) {
+async function addDlc(gameId, name, image = null, hltbData = null) {
   const g = gameById(gameId);
   if (!g) return null;
   if (!g.dlcs) g.dlcs = [];
   const newDlc = {
     id: genId(),
     name: name,
-    image: image || null,
+    image: image || (hltbData && hltbData.image) || null,
     createdTs: new Date().toISOString()
   };
+  if (hltbData) {
+    newDlc.hltbData = hltbData;
+  }
   g.dlcs.push(newDlc);
   await saveGames();
   return newDlc;
