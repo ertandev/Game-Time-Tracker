@@ -2395,39 +2395,28 @@ $('hltbSearchInput').addEventListener('keydown', e => {
 
 // ─── Custom Tooltip Controller ────────────────────────────────────────────────
 let tooltipEl = null;
+let activeTooltipTarget = null;
 
 function initTooltip() {
   tooltipEl = document.createElement('div');
   tooltipEl.className = 'custom-tooltip';
   document.body.appendChild(tooltipEl);
-  
-  document.addEventListener('mouseover', (e) => {
-    const target = e.target.closest('[data-tooltip-key], [data-tooltip], [title], [data-original-title]');
-    if (!target) return;
-    
-    // If the target has a native title, swap it to prevent the browser's default tooltip
-    if (target.hasAttribute('title')) {
-      target.dataset.originalTitle = target.getAttribute('title');
-      target.removeAttribute('title');
-    }
-    
+
+  const resolveTooltipText = (target) => {
     const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
-    let text = '';
-    
     if (target.dataset.tooltipKey) {
-      text = dict[target.dataset.tooltipKey] || target.dataset.tooltipKey;
-    } else if (target.dataset.tooltip) {
-      text = dict[target.dataset.tooltip] || target.dataset.tooltip;
-    } else if (target.dataset.originalTitle) {
-      text = dict[target.dataset.originalTitle] || target.dataset.originalTitle;
+      return dict[target.dataset.tooltipKey] || target.dataset.tooltipKey;
     }
-    
-    if (!text) return;
-    
-    tooltipEl.textContent = text;
-    tooltipEl.classList.add('visible');
-    
-    // Position calculations
+    if (target.dataset.tooltip) {
+      return dict[target.dataset.tooltip] || target.dataset.tooltip;
+    }
+    if (target.dataset.originalTitle) {
+      return dict[target.dataset.originalTitle] || target.dataset.originalTitle;
+    }
+    return '';
+  };
+
+  const positionTooltip = (target) => {
     const rect = target.getBoundingClientRect();
     const tooltipRect = tooltipEl.getBoundingClientRect();
     const isCollapsedSidebar = document.body.classList.contains('sidebar-collapsed') || window.innerWidth <= 700;
@@ -2446,19 +2435,52 @@ function initTooltip() {
       left = rect.left + (rect.width / 2) - (tooltipRect.width / 2);
       top = rect.top - tooltipRect.height - 8;
 
-      // Boundaries check
       if (left < 10) left = 10;
       if (left + tooltipRect.width > window.innerWidth - 10) {
         left = window.innerWidth - tooltipRect.width - 10;
       }
       if (top < 10) {
-        // If tooltip goes off-screen at the top, position it below the element instead
         top = rect.bottom + 8;
       }
     }
-    
+
     tooltipEl.style.left = `${left}px`;
     tooltipEl.style.top = `${top}px`;
+  };
+
+  window.refreshActiveTooltip = (targetEl) => {
+    if (!tooltipEl || !targetEl || activeTooltipTarget !== targetEl || !tooltipEl.classList.contains('visible')) {
+      return;
+    }
+    const text = resolveTooltipText(targetEl);
+    if (!text) {
+      tooltipEl.classList.remove('visible');
+      activeTooltipTarget = null;
+      return;
+    }
+    if (tooltipEl.textContent !== text) {
+      tooltipEl.textContent = text;
+      positionTooltip(targetEl);
+    }
+  };
+  
+  document.addEventListener('mouseover', (e) => {
+    const target = e.target.closest('[data-tooltip-key], [data-tooltip], [title], [data-original-title]');
+    if (!target) return;
+    
+    // If the target has a native title, swap it to prevent the browser's default tooltip
+    if (target.hasAttribute('title')) {
+      target.dataset.originalTitle = target.getAttribute('title');
+      target.removeAttribute('title');
+    }
+    
+    const text = resolveTooltipText(target);
+    if (!text) return;
+    
+    activeTooltipTarget = target;
+    tooltipEl.textContent = text;
+    tooltipEl.classList.add('visible');
+    positionTooltip(target);
   });
   
   document.addEventListener('mouseout', (e) => {
@@ -2473,6 +2495,9 @@ function initTooltip() {
       delete target.dataset.originalTitle;
     }
     
+    if (activeTooltipTarget === target) {
+      activeTooltipTarget = null;
+    }
     if (tooltipEl) {
       tooltipEl.classList.remove('visible');
     }
@@ -2480,6 +2505,7 @@ function initTooltip() {
   
   // Hide tooltip on mouse clicks to prevent tooltip staying visible on button click
   document.addEventListener('click', () => {
+    activeTooltipTarget = null;
     if (tooltipEl) {
       tooltipEl.classList.remove('visible');
     }

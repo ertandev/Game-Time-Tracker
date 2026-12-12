@@ -1617,6 +1617,28 @@ function renderSessionList() {
   updateSelectCount();
 }
 
+function applyDlcTotalDisplay(totalEl, ms) {
+  const safeMs = Math.max(0, ms || 0);
+  const text = fmtDur(safeMs);
+  if (totalEl.textContent !== text) {
+    totalEl.textContent = text;
+  }
+  if (safeMs >= 3600000) {
+    const fullText = fmtDurFull(safeMs);
+    if (totalEl.dataset.tooltip !== fullText) {
+      totalEl.dataset.tooltip = fullText;
+      if (typeof window.refreshActiveTooltip === 'function') {
+        window.refreshActiveTooltip(totalEl);
+      }
+    }
+  } else if (totalEl.dataset.tooltip) {
+    delete totalEl.dataset.tooltip;
+    if (typeof window.refreshActiveTooltip === 'function') {
+      window.refreshActiveTooltip(totalEl);
+    }
+  }
+}
+
 function updateDlcTotals() {
   const g = gameById(selectedId); if (!g) return;
   const el = $('dlcList'); if (!el) return;
@@ -1629,10 +1651,7 @@ function updateDlcTotals() {
   totalEls.forEach(totalEl => {
     const targetKey = totalEl.dataset.dlcTarget;
     const dlcId = targetKey === '__main__' ? null : targetKey;
-    const text = fmtDur(filteredTotalMs(g, dlcId));
-    if (totalEl.textContent !== text) {
-      totalEl.textContent = text;
-    }
+    applyDlcTotalDisplay(totalEl, filteredTotalMs(g, dlcId));
   });
 }
 
@@ -1688,7 +1707,7 @@ function renderDlcSection() {
   const mainTotal = document.createElement('div');
   mainTotal.className = 'dlc-item-total';
   mainTotal.dataset.dlcTarget = '__main__';
-  mainTotal.textContent = fmtDur(filteredTotalMs(g, null));
+  applyDlcTotalDisplay(mainTotal, filteredTotalMs(g, null));
   mainItem.appendChild(mainTotal);
 
   mainItem.addEventListener('click', async () => {
@@ -1757,7 +1776,7 @@ function renderDlcSection() {
       const total = document.createElement('div');
       total.className = 'dlc-item-total';
       total.dataset.dlcTarget = d.id;
-      total.textContent = fmtDur(filteredTotalMs(g, d.id));
+      applyDlcTotalDisplay(total, filteredTotalMs(g, d.id));
       item.appendChild(total);
 
       if (!isDlcMultiSelectMode) {
