@@ -214,7 +214,103 @@ if(isElectron) window.electronAPI.onProcessList(onProcessList);
 
 // ─── Render ───────────────────────────────────────────────────────────────────
 let sessionFilterTab = 'overall';
+let sessionSortMode = 'date-desc';
+let sessionDateFilter = 'all';
+let sessionDurationFilter = 'all';
+let sessionNotesOnly = false;
 let isMultiSelectMode = false;
+
+function hasActiveSessionFilters() {
+  return sessionSortMode !== 'date-desc' ||
+    sessionDateFilter !== 'all' ||
+    sessionDurationFilter !== 'all' ||
+    sessionNotesOnly;
+}
+
+function syncSessionFilterBarUI(totalTabSessions) {
+  const bar = $('sessionsFilterBar');
+  if (!bar) return;
+  bar.classList.toggle('hidden', totalTabSessions === 0 && !hasActiveSessionFilters());
+  const sortEl = $('sessionSortSelect');
+  const dateEl = $('sessionDateFilterSelect');
+  const durEl = $('sessionDurationFilterSelect');
+  const notesBtn = $('sessionNotesOnlyBtn');
+  const resetBtn = $('sessionFilterResetBtn');
+  if (sortEl && sortEl.value !== sessionSortMode) sortEl.value = sessionSortMode;
+  if (dateEl && dateEl.value !== sessionDateFilter) dateEl.value = sessionDateFilter;
+  if (durEl && durEl.value !== sessionDurationFilter) durEl.value = sessionDurationFilter;
+  if (notesBtn) {
+    notesBtn.classList.toggle('active', sessionNotesOnly);
+    notesBtn.setAttribute('aria-pressed', String(sessionNotesOnly));
+  }
+  if (resetBtn) {
+    resetBtn.classList.toggle('hidden', !hasActiveSessionFilters());
+  }
+}
+
+function getFilteredAndSortedSessions(g) {
+  if (!g || !Array.isArray(g.sessions)) return { tabTotal: 0, list: [] };
+
+  const tabSessions = g.sessions.filter(s => {
+    if (sessionFilterTab === 'overall') return true;
+    if (sessionFilterTab === null) return !s.dlcId;
+    return s.dlcId === sessionFilterTab;
+  });
+
+  const nowMs = Date.now();
+  const todayStr = todayKey();
+  const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+  const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+  const MIN_30_MS = 30 * 60 * 1000;
+  const TWO_HOURS_MS = 120 * 60 * 1000;
+
+  let filtered = tabSessions.filter(s => {
+    if (sessionDateFilter !== 'all') {
+      const startMs = s.startTs ? new Date(s.startTs).getTime() : 0;
+      if (sessionDateFilter === 'today') {
+        const dKey = s.dateKey || (startMs ? toLocalDateKey(new Date(startMs)) : '');
+        if (dKey !== todayStr) return false;
+      } else if (sessionDateFilter === '7d') {
+        if (!startMs || (nowMs - startMs) > SEVEN_DAYS_MS) return false;
+      } else if (sessionDateFilter === '30d') {
+        if (!startMs || (nowMs - startMs) > THIRTY_DAYS_MS) return false;
+      }
+    }
+
+    if (sessionDurationFilter !== 'all') {
+      const dur = Number(s.durationMs) || 0;
+      if (sessionDurationFilter === 'under30' && dur >= MIN_30_MS) return false;
+      if (sessionDurationFilter === '30to120' && (dur < MIN_30_MS || dur > TWO_HOURS_MS)) return false;
+      if (sessionDurationFilter === 'over120' && dur < TWO_HOURS_MS) return false;
+    }
+
+    if (sessionNotesOnly) {
+      if (!s.note || !String(s.note).trim()) return false;
+    }
+
+    return true;
+  });
+
+  filtered = filtered.slice().sort((a, b) => {
+    const ta = a.startTs ? new Date(a.startTs).getTime() : 0;
+    const tb = b.startTs ? new Date(b.startTs).getTime() : 0;
+    const da = Number(a.durationMs) || 0;
+    const db = Number(b.durationMs) || 0;
+    switch (sessionSortMode) {
+      case 'date-asc':
+        return ta - tb;
+      case 'dur-desc':
+        return (db - da) || (tb - ta);
+      case 'dur-asc':
+        return (da - db) || (tb - ta);
+      case 'date-desc':
+      default:
+        return tb - ta;
+    }
+  });
+
+  return { tabTotal: tabSessions.length, list: filtered };
+}
 let selectedSessionIds = new Set();
 let isDlcMultiSelectMode = false;
 let selectedDlcIds = new Set();
@@ -1354,12 +1450,7 @@ function updateSelectCount() {
   if (selectAllCb) {
     const g = gameById(selectedId);
     if (g) {
-      const target = sessionFilterTab;
-      const sessionsToRender = g.sessions.filter(s => {
-        if (target === 'overall') return true;
-        if (target === null) return !s.dlcId;
-        return s.dlcId === target;
-      });
+      const { list: sessionsToRender } = getFilteredAndSortedSessions(g);
       const allSelected = sessionsToRender.length > 0 && sessionsToRender.every(s => selectedSessionIds.has(s.id));
       selectAllCb.checked = allSelected;
     }
@@ -1436,11 +1527,8 @@ function renderSessionList() {
 
   renderSessionTabs(g);
 
-  const sessionsToRender = g.sessions.filter(s => {
-    if (sessionFilterTab === 'overall') return true;
-    if (sessionFilterTab === null) return !s.dlcId;
-    return s.dlcId === sessionFilterTab;
-  });
+  const { tabTotal, list: sessionsToRender } = getFilteredAndSortedSessions(g);
+  syncSessionFilterBarUI(tabTotal);
 
   if(!sessionsToRender.length) {
     const emptyState = document.createElement('div');
@@ -1456,8 +1544,9 @@ function renderSessionList() {
       </svg>`;
     
     const p = document.createElement('p');
-    p.dataset.i18n = 'no_sessions';
-    p.textContent = dict.no_sessions;
+    const isFilteredEmpty = tabTotal > 0 && hasActiveSessionFilters();
+    p.dataset.i18n = isFilteredEmpty ? 'no_sessions_filtered' : 'no_sessions';
+    p.textContent = isFilteredEmpty ? (dict.no_sessions_filtered || dict.no_sessions) : dict.no_sessions;
     
     emptyState.appendChild(emptyIcon);
     emptyState.appendChild(p);
@@ -1475,7 +1564,7 @@ function renderSessionList() {
     
     const num = document.createElement('div');
     num.className = 's-num';
-    num.textContent = `#${sessionsToRender.length-i}`;
+    num.textContent = sessionSortMode === 'date-desc' ? `#${sessionsToRender.length-i}` : `#${i+1}`;
     
     const info = document.createElement('div');
     info.className = 's-info';

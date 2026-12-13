@@ -325,6 +325,45 @@
             </div>
           </div>
           <div class="sessions-tabs-bar" id="sessionsTabBar"></div>
+          <div class="sessions-filter-bar hidden" id="sessionsFilterBar">
+            <div class="sf-group">
+              <svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13">
+                <path d="M3 6h18M7 12h10M10 18h4"></path>
+              </svg>
+              <select id="sessionSortSelect" class="sf-select" data-tooltip-key="tt_session_sort">
+                <option value="date-desc" data-i18n="sort_date_desc">En Yeni → En Eski</option>
+                <option value="date-asc" data-i18n="sort_date_asc">En Eski → En Yeni</option>
+                <option value="dur-desc" data-i18n="sort_dur_desc">En Uzun → En Kısa</option>
+                <option value="dur-asc" data-i18n="sort_dur_asc">En Kısa → En Uzun</option>
+              </select>
+            </div>
+            <div class="sf-group">
+              <select id="sessionDateFilterSelect" class="sf-select" data-tooltip-key="tt_session_date_filter">
+                <option value="all" data-i18n="filter_date_all">Tüm Tarihler</option>
+                <option value="today" data-i18n="filter_date_today">Bugün</option>
+                <option value="7d" data-i18n="filter_date_7d">Son 7 Gün</option>
+                <option value="30d" data-i18n="filter_date_30d">Son 30 Gün</option>
+              </select>
+            </div>
+            <div class="sf-group">
+              <select id="sessionDurationFilterSelect" class="sf-select" data-tooltip-key="tt_session_dur_filter">
+                <option value="all" data-i18n="filter_dur_all">Tüm Süreler</option>
+                <option value="under30" data-i18n="filter_dur_under30">30 dk altı</option>
+                <option value="30to120" data-i18n="filter_dur_30to120">30 dk – 2 sa</option>
+                <option value="over120" data-i18n="filter_dur_over120">2 saat+</option>
+              </select>
+            </div>
+            <button type="button" class="sf-pill-btn" id="sessionNotesOnlyBtn" data-tooltip-key="tt_session_notes_filter" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+              <span data-i18n="filter_notes_only">Notlu</span>
+            </button>
+            <button type="button" class="sf-reset-btn hidden" id="sessionFilterResetBtn" data-tooltip-key="tt_session_filter_reset">✕</button>
+          </div>
           <div class="sessions-edit-bar" id="sessionsEditBar">
             <div class="edit-bar-left">
               <label class="checkbox-label select-all-label" style="margin-bottom: 0;">

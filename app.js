@@ -68,12 +68,7 @@ $('selectAllSessionsCheckbox').addEventListener('change', (e) => {
   const g = gameById(selectedId);
   if (!g) return;
   
-  const target = sessionFilterTab;
-  const sessionsToRender = g.sessions.filter(s => {
-    if (target === 'overall') return true;
-    if (target === null) return !s.dlcId;
-    return s.dlcId === target;
-  });
+  const { list: sessionsToRender } = getFilteredAndSortedSessions(g);
   
   if (e.target.checked) {
     sessionsToRender.forEach(s => selectedSessionIds.add(s.id));
@@ -83,6 +78,34 @@ $('selectAllSessionsCheckbox').addEventListener('change', (e) => {
   
   renderSessionList();
   updateSelectCount();
+});
+
+$('sessionSortSelect')?.addEventListener('change', (e) => {
+  sessionSortMode = e.target.value || 'date-desc';
+  renderSessionList();
+});
+
+$('sessionDateFilterSelect')?.addEventListener('change', (e) => {
+  sessionDateFilter = e.target.value || 'all';
+  renderSessionList();
+});
+
+$('sessionDurationFilterSelect')?.addEventListener('change', (e) => {
+  sessionDurationFilter = e.target.value || 'all';
+  renderSessionList();
+});
+
+$('sessionNotesOnlyBtn')?.addEventListener('click', () => {
+  sessionNotesOnly = !sessionNotesOnly;
+  renderSessionList();
+});
+
+$('sessionFilterResetBtn')?.addEventListener('click', () => {
+  sessionSortMode = 'date-desc';
+  sessionDateFilter = 'all';
+  sessionDurationFilter = 'all';
+  sessionNotesOnly = false;
+  renderSessionList();
 });
 
 $('deleteSelectedSessionsBtn').addEventListener('click', () => {
