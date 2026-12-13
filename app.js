@@ -2542,6 +2542,7 @@ function initTooltip() {
     if (!text) return;
     
     activeTooltipTarget = target;
+    tooltipEl.classList.toggle('is-multiline', target.dataset.tooltipMultiline === 'true');
     tooltipEl.textContent = text;
     tooltipEl.classList.add('visible');
     positionTooltip(target);

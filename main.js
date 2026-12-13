@@ -715,6 +715,41 @@ ipcMain.handle('store-write', async (event, key, data) => {
   }
 });
 
+ipcMain.handle('export-backup-file', async (_, { content, defaultFileName } = {}) => {
+  try {
+    const isTr = currentLang === 'tr';
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+      title: isTr ? 'Yedek Dosyasını Kaydet' : 'Save Backup File',
+      defaultPath: defaultFileName || 'gametime-tracker-backup.json',
+      filters: [{ name: isTr ? 'GameTime Tracker Yedeği (JSON)' : 'GameTime Tracker Backup (JSON)', extensions: ['json'] }]
+    });
+    if (canceled || !filePath) return { canceled: true };
+    fs.writeFileSync(filePath, String(content || ''), 'utf8');
+    return { ok: true, filePath };
+  } catch (e) {
+    console.error('Failed to export backup file:', e);
+    return { ok: false, error: e.message };
+  }
+});
+
+ipcMain.handle('import-backup-file', async () => {
+  try {
+    const isTr = currentLang === 'tr';
+    const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+      title: isTr ? 'Yedek Dosyası Seç' : 'Select Backup File',
+      properties: ['openFile'],
+      filters: [{ name: isTr ? 'GameTime Tracker Yedeği (JSON)' : 'GameTime Tracker Backup (JSON)', extensions: ['json'] }]
+    });
+    if (canceled || !filePaths || filePaths.length === 0) return { canceled: true };
+    const filePath = filePaths[0];
+    const content = fs.readFileSync(filePath, 'utf8');
+    return { ok: true, filePath, content };
+  } catch (e) {
+    console.error('Failed to import backup file:', e);
+    return { ok: false, error: e.message };
+  }
+});
+
 // Window controls
 ipcMain.on('win-minimize', () => mainWindow?.minimize());
 ipcMain.on('win-maximize', () => mainWindow?.isMaximized() ? mainWindow.unmaximize() : mainWindow.maximize());

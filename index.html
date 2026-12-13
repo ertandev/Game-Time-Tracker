@@ -379,6 +379,14 @@
           </svg>
           <span data-i18n="settings_tab_overlay">Oyun İçi Arayüz</span>
         </button>
+        <button type="button" class="tab" id="settingsTabBackup" data-settings-tab="backup">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span data-i18n="settings_tab_backup">Yedekleme</span>
+        </button>
       </div>
 
       <div class="modal-body" id="settingsModalBody">
@@ -701,9 +709,98 @@
             </div>
           </div>
         </div><!-- /settingsPaneOverlay -->
+
+        <div class="settings-pane hidden" id="settingsPaneBackup">
+          <div class="backup-header-row">
+            <div class="backup-header-left">
+              <div class="settings-section-title" style="margin: 0;" data-i18n="backup_section_export">Dışa Aktar (Export)</div>
+            </div>
+            <button type="button" class="backup-info-badge" id="backupInfoBadge" data-tooltip-key="backup_info_tooltip" data-tooltip-multiline="true" aria-label="Bilgi">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+              </svg>
+            </button>
+          </div>
+
+          <div class="backup-card">
+            <p class="backup-card-desc" data-i18n="backup_export_desc">Yedek dosyasına dahil etmek istediğiniz verileri seçin:</p>
+
+            <div class="backup-options-list">
+              <label class="backup-option-item">
+                <input type="checkbox" id="backupExportGames" checked />
+                <div class="backup-option-info">
+                  <div class="backup-option-top">
+                    <span class="backup-option-title" data-i18n="backup_opt_games">Oyunlar</span>
+                    <span class="backup-option-count" id="backupCountGames">0</span>
+                  </div>
+                  <span class="backup-option-sub" data-i18n="backup_opt_games_sub">Oyun listesi, EXE yolları, DLC'ler, HLTB eşleşmeleri ve simgeler</span>
+                </div>
+              </label>
+
+              <label class="backup-option-item">
+                <input type="checkbox" id="backupExportSessions" checked />
+                <div class="backup-option-info">
+                  <div class="backup-option-top">
+                    <span class="backup-option-title" data-i18n="backup_opt_sessions">Oyun Oturumları</span>
+                    <span class="backup-option-count" id="backupCountSessions">0</span>
+                  </div>
+                  <span class="backup-option-sub" data-i18n="backup_opt_sessions_sub">Oynama süreleri, oturum geçmişi ve oturum notları</span>
+                </div>
+              </label>
+
+              <label class="backup-option-item">
+                <input type="checkbox" id="backupExportSettings" checked />
+                <div class="backup-option-info">
+                  <div class="backup-option-top">
+                    <span class="backup-option-title" data-i18n="backup_opt_settings">Genel Ayarlar</span>
+                  </div>
+                  <span class="backup-option-sub" data-i18n="backup_opt_settings_sub">AFK, Alt-Tab, otomatik kaydetme, sistem ve dil tercihleri</span>
+                </div>
+              </label>
+
+              <label class="backup-option-item">
+                <input type="checkbox" id="backupExportOverlay" checked />
+                <div class="backup-option-info">
+                  <div class="backup-option-top">
+                    <span class="backup-option-title" data-i18n="backup_opt_overlay">Oyun İçi Arayüz (HUD) Ayarları</span>
+                  </div>
+                  <span class="backup-option-sub" data-i18n="backup_opt_overlay_sub">Konum, ölçek, saydamlık, renkler, yazı tipi ve kısayol</span>
+                </div>
+              </label>
+            </div>
+
+            <div class="backup-actions-row">
+              <button type="button" class="btn-backup-primary" id="backupExportBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span data-i18n="backup_export_btn">Seçilenleri Dışa Aktar (.json)</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="settings-section-title" style="margin-top: 18px;" data-i18n="backup_section_import">İçe Aktar (Import)</div>
+          <div class="backup-card">
+            <p class="backup-card-desc" data-i18n="backup_import_desc">Daha önce dışa aktarılan bir yedek dosyasını seçin. Sistem dosyanın içindeki bölümleri otomatik algılayıp yalnızca onları içe aktarır.</p>
+            <div class="backup-actions-row">
+              <button type="button" class="btn-backup-secondary" id="backupImportBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                <span data-i18n="backup_import_btn">Yedek Dosyası İçe Aktar (.json)</span>
+              </button>
+            </div>
+          </div>
+        </div><!-- /settingsPaneBackup -->
       </div>
 
-      <div class="settings-reset-tip" data-i18n="settings_single_reset_hint">İpucu: Tek bir ayarı sıfırlamak için üzerine sağ tıkla (kaydırıcılarda çift tık da çalışır).</div>
+      <div class="settings-reset-tip" id="settingsResetTip" data-i18n="settings_single_reset_hint">İpucu: Tek bir ayarı sıfırlamak için üzerine sağ tıkla (kaydırıcılarda çift tık da çalışır).</div>
 
       <div class="modal-actions">
         <button type="button" class="btn-check-update overlay-reset-btn hidden" id="resetOverlaySettingsBtn">

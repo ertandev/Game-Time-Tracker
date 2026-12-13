@@ -3638,6 +3638,14 @@ body:has(.overlay.open:not(.color-picker-overlay)) .toast-stack{
   visibility: visible;
   transform: translateY(0) scale(1);
 }
+.custom-tooltip.is-multiline {
+  white-space: pre-line;
+  max-width: 330px;
+  line-height: 1.5;
+  padding: 10px 14px;
+  text-align: left;
+  font-size: 0.74rem;
+}
 .btn-hltb-action svg {
   width: 12px;
   height: 12px;
@@ -4795,6 +4803,158 @@ body:has(.overlay.open:not(.color-picker-overlay)) .toast-stack{
 .setting-reset-menu {
   z-index: 700;
   min-width: 170px;
+}
+
+/* Backup / Export-Import Tab */
+.backup-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.backup-info-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 255, 163, 0.35);
+  background: rgba(0, 255, 163, 0.1);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: help;
+  flex-shrink: 0;
+  transition: all 0.18s ease;
+}
+.backup-info-badge:hover {
+  background: rgba(0, 255, 163, 0.2);
+  border-color: var(--accent);
+  box-shadow: 0 0 10px rgba(0, 255, 163, 0.25);
+  transform: scale(1.06);
+}
+.backup-card {
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+}
+.backup-card-desc {
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.45;
+  margin-bottom: 12px;
+}
+.backup-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.backup-option-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+.backup-option-item:hover {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.backup-option-item:has(input:checked) {
+  border-color: rgba(0, 255, 163, 0.35);
+  background: rgba(0, 255, 163, 0.05);
+}
+.backup-option-item input[type="checkbox"] {
+  margin-top: 2px;
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.backup-option-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.backup-option-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.backup-option-title {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.backup-option-count {
+  font-family: var(--fd);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: rgba(0, 255, 163, 0.12);
+  border: 1px solid rgba(0, 255, 163, 0.28);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.backup-option-sub {
+  font-size: 0.72rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+.backup-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.btn-backup-primary,
+.btn-backup-secondary {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 9px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.btn-backup-primary {
+  background: rgba(0, 255, 163, 0.14);
+  border: 1px solid rgba(0, 255, 163, 0.45);
+  color: var(--accent);
+}
+.btn-backup-primary:hover:not(:disabled) {
+  background: rgba(0, 255, 163, 0.24);
+  border-color: var(--accent);
+  box-shadow: 0 0 14px rgba(0, 255, 163, 0.2);
+}
+.btn-backup-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn-backup-secondary {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--text);
+}
+.btn-backup-secondary:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+#confirmText {
+  white-space: pre-line;
 }
 
 

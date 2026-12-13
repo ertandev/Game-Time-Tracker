@@ -530,16 +530,21 @@ async function populateDisplaySelect() {
 }
 
 function switchSettingsTab(tab) {
-  activeSettingsTab = tab === 'overlay' ? 'overlay' : 'general';
+  activeSettingsTab = (tab === 'overlay' || tab === 'backup') ? tab : 'general';
+  const isGeneral = activeSettingsTab === 'general';
   const isOverlay = activeSettingsTab === 'overlay';
-  $('settingsTabGeneral')?.classList.toggle('active', !isOverlay);
+  const isBackup = activeSettingsTab === 'backup';
+  $('settingsTabGeneral')?.classList.toggle('active', isGeneral);
   $('settingsTabOverlay')?.classList.toggle('active', isOverlay);
-  $('settingsPaneGeneral')?.classList.toggle('hidden', isOverlay);
+  $('settingsTabBackup')?.classList.toggle('active', isBackup);
+  $('settingsPaneGeneral')?.classList.toggle('hidden', !isGeneral);
   $('settingsPaneOverlay')?.classList.toggle('hidden', !isOverlay);
+  $('settingsPaneBackup')?.classList.toggle('hidden', !isBackup);
+  $('settingsResetTip')?.classList.toggle('hidden', isBackup);
   $('resetOverlaySettingsBtn')?.classList.toggle('hidden', !isOverlay);
-  $('settingsOverlayCloseBtn')?.classList.toggle('hidden', !isOverlay);
-  $('settingsCancel')?.classList.toggle('hidden', isOverlay);
-  $('settingsSave')?.classList.toggle('hidden', isOverlay);
+  $('settingsOverlayCloseBtn')?.classList.toggle('hidden', isGeneral);
+  $('settingsCancel')?.classList.toggle('hidden', !isGeneral);
+  $('settingsSave')?.classList.toggle('hidden', !isGeneral);
   $('settingsOverlay')?.querySelector('.settings-modal-box')?.classList.toggle('is-overlay-tab', isOverlay);
   if (!isOverlay) {
     if (overlayEditModeActive) overlayEditModeActive = false;
@@ -553,6 +558,9 @@ function switchSettingsTab(tab) {
   syncOverlayPreviewMode();
   if (isOverlay) {
     requestAnimationFrame(() => updatePreviewGameMarquee(true));
+  }
+  if (isBackup && typeof refreshBackupTabUI === 'function') {
+    refreshBackupTabUI();
   }
 }
 
@@ -754,6 +762,7 @@ $('settingsOverlay').addEventListener('click', (e) => {
 });
 $('settingsTabGeneral').addEventListener('click', () => switchSettingsTab('general'));
 $('settingsTabOverlay').addEventListener('click', () => switchSettingsTab('overlay'));
+$('settingsTabBackup')?.addEventListener('click', () => switchSettingsTab('backup'));
 
 // Overlay preview state pills
 document.querySelectorAll('#overlayPreviewStateGroup .overlay-state-pill').forEach(btn => {
@@ -1362,5 +1371,462 @@ $('deleteAllDataBtn').addEventListener('click', () => {
     });
   });
 })();
+
+// ─── Backup: Export & Smart Auto-Import ───────────────────────────────────────
+function countTotalSessions(gameList) {
+  if (!Array.isArray(gameList)) return 0;
+  return gameList.reduce((sum, g) => sum + (Array.isArray(g?.sessions) ? g.sessions.length : 0), 0);
+}
+
+function refreshBackupTabUI() {
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  const gCount = Array.isArray(games) ? games.length : 0;
+  const sCount = countTotalSessions(games);
+  const gBadge = $('backupCountGames');
+  const sBadge = $('backupCountSessions');
+  if (gBadge) gBadge.textContent = (dict.backup_count_games || 'N games').replace('N', gCount);
+  if (sBadge) sBadge.textContent = (dict.backup_count_sessions || 'N sessions').replace('N', sCount);
+  updateBackupExportButtonState();
+}
+
+function updateBackupExportButtonState() {
+  const btn = $('backupExportBtn');
+  if (!btn) return;
+  const anyChecked = !!(
+    $('backupExportGames')?.checked ||
+    $('backupExportSessions')?.checked ||
+    $('backupExportSettings')?.checked ||
+    $('backupExportOverlay')?.checked
+  );
+  btn.disabled = !anyChecked;
+}
+
+['backupExportGames', 'backupExportSessions', 'backupExportSettings', 'backupExportOverlay'].forEach(id => {
+  $(id)?.addEventListener('change', updateBackupExportButtonState);
+});
+
+const GENERAL_SETTING_KEYS = [
+  'afkTimeout',
+  'altTabEnabled',
+  'altTabTimeout',
+  'minSessionDuration',
+  'autoSaveOnClose',
+  'startMinimized',
+  'autoLaunchOnGame',
+  'closeToTray',
+  'sidebarCollapsed',
+  'sidebarWidth',
+  'lang'
+];
+
+function buildBackupPayload(options) {
+  const includes = {
+    games: !!options.games,
+    sessions: !!options.sessions,
+    settings: !!options.settings,
+    overlay: !!options.overlay
+  };
+  const data = {};
+
+  if (includes.games) {
+    data.games = games.map(g => {
+      const cloned = JSON.parse(JSON.stringify(g));
+      if (!includes.sessions) {
+        cloned.sessions = [];
+      }
+      return cloned;
+    });
+  } else if (includes.sessions) {
+    data.sessions = games
+      .filter(g => Array.isArray(g.sessions) && g.sessions.length > 0)
+      .map(g => ({
+        gameId: g.id,
+        gameName: g.name || '',
+        exe: g.exe || '',
+        sessions: JSON.parse(JSON.stringify(g.sessions))
+      }));
+  }
+
+  if (includes.settings) {
+    const generalSettings = {};
+    for (const key of GENERAL_SETTING_KEYS) {
+      if (settings[key] !== undefined) {
+        generalSettings[key] = settings[key];
+      }
+    }
+    data.settings = generalSettings;
+  }
+
+  if (includes.overlay) {
+    data.overlay = typeof normalizeOverlaySettings === 'function'
+      ? normalizeOverlaySettings(settings.overlay)
+      : JSON.parse(JSON.stringify(settings.overlay || {}));
+  }
+
+  return {
+    app: 'GameTimeTracker',
+    schemaVersion: 1,
+    exportedAt: new Date().toISOString(),
+    includes,
+    data
+  };
+}
+
+function getBackupDefaultFileName() {
+  const d = new Date();
+  const pad2 = n => String(n).padStart(2, '0');
+  const stamp = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}_${pad2(d.getHours())}-${pad2(d.getMinutes())}`;
+  return `GameTimeTracker-Backup-${stamp}.json`;
+}
+
+async function handleExportBackup() {
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  const opts = {
+    games: !!$('backupExportGames')?.checked,
+    sessions: !!$('backupExportSessions')?.checked,
+    settings: !!$('backupExportSettings')?.checked,
+    overlay: !!$('backupExportOverlay')?.checked
+  };
+  if (!opts.games && !opts.sessions && !opts.settings && !opts.overlay) {
+    toast(dict.backup_toast_select_one || '⚠️ Select at least one section to export');
+    return;
+  }
+
+  const payload = buildBackupPayload(opts);
+  const jsonStr = JSON.stringify(payload, null, 2);
+  const fileName = getBackupDefaultFileName();
+
+  try {
+    if (isElectron && window.electronAPI?.exportBackupFile) {
+      const res = await window.electronAPI.exportBackupFile({
+        content: jsonStr,
+        defaultFileName: fileName
+      });
+      if (res?.canceled) return;
+      if (res?.ok) {
+        toast(dict.backup_toast_export_ok || '✅ Backup file saved');
+      } else {
+        toast(dict.backup_toast_export_err || '❌ Failed to export backup');
+      }
+    } else {
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast(dict.backup_toast_export_ok || '✅ Backup file saved');
+    }
+  } catch (e) {
+    console.error('Export backup error:', e);
+    toast(dict.backup_toast_export_err || '❌ Failed to export backup');
+  }
+}
+
+function mergeSessionsIntoGame(targetGame, incomingSessions) {
+  if (!Array.isArray(incomingSessions) || incomingSessions.length === 0) return 0;
+  if (!Array.isArray(targetGame.sessions)) targetGame.sessions = [];
+  const existingIds = new Set(targetGame.sessions.map(s => s?.id).filter(Boolean));
+  const existingFingerprints = new Set(
+    targetGame.sessions.map(s => `${s?.startTs || ''}|${s?.durationMs || 0}`)
+  );
+  let added = 0;
+  for (const s of incomingSessions) {
+    if (!s || typeof s !== 'object') continue;
+    const fp = `${s.startTs || ''}|${s.durationMs || 0}`;
+    if ((s.id && existingIds.has(s.id)) || existingFingerprints.has(fp)) continue;
+    const cleanSession = JSON.parse(JSON.stringify(s));
+    if (!cleanSession.id) cleanSession.id = genId();
+    targetGame.sessions.push(cleanSession);
+    existingIds.add(cleanSession.id);
+    existingFingerprints.add(fp);
+    added++;
+  }
+  if (added > 0) {
+    targetGame.sessions.sort((a, b) => new Date(b.startTs || 0) - new Date(a.startTs || 0));
+  }
+  return added;
+}
+
+function mergeDlcsIntoGame(targetGame, incomingDlcs) {
+  if (!Array.isArray(incomingDlcs) || incomingDlcs.length === 0) return;
+  if (!Array.isArray(targetGame.dlcs)) targetGame.dlcs = [];
+  const existingIds = new Set(targetGame.dlcs.map(d => d?.id).filter(Boolean));
+  const existingNames = new Set(targetGame.dlcs.map(d => (d?.name || '').toLowerCase()).filter(Boolean));
+  for (const d of incomingDlcs) {
+    if (!d || typeof d !== 'object') continue;
+    const nameKey = (d.name || '').toLowerCase();
+    if ((d.id && existingIds.has(d.id)) || (nameKey && existingNames.has(nameKey))) continue;
+    targetGame.dlcs.push(JSON.parse(JSON.stringify(d)));
+    if (d.id) existingIds.add(d.id);
+    if (nameKey) existingNames.add(nameKey);
+  }
+}
+
+function findMatchingLocalGame(entry) {
+  if (!entry) return null;
+  if (entry.id || entry.gameId) {
+    const id = entry.id || entry.gameId;
+    const byId = games.find(g => g.id === id);
+    if (byId) return byId;
+  }
+  const exe = (entry.exe || '').toLowerCase().trim();
+  if (exe) {
+    const byExe = games.find(g => (g.exe || '').toLowerCase().trim() === exe);
+    if (byExe) return byExe;
+  }
+  const name = (entry.name || entry.gameName || '').toLowerCase().trim();
+  if (name) {
+    const byName = games.find(g => (g.name || '').toLowerCase().trim() === name);
+    if (byName) return byName;
+  }
+  return null;
+}
+
+function parseAndInspectBackup(rawText) {
+  let parsed;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== 'object' || parsed.app !== 'GameTimeTracker' || !parsed.data || typeof parsed.data !== 'object') {
+    return null;
+  }
+  const inc = parsed.includes && typeof parsed.includes === 'object' ? parsed.includes : {};
+  const data = parsed.data;
+
+  const hasGames = !!(inc.games && Array.isArray(data.games));
+  const hasSessions = !!(inc.sessions && (
+    (hasGames && Array.isArray(data.games)) ||
+    Array.isArray(data.sessions)
+  ));
+  const hasSettings = !!(inc.settings && data.settings && typeof data.settings === 'object');
+  const hasOverlay = !!(inc.overlay && data.overlay && typeof data.overlay === 'object');
+
+  const gameCount = hasGames ? data.games.length : 0;
+  let sessionCount = 0;
+  if (hasSessions) {
+    if (hasGames) {
+      sessionCount = countTotalSessions(data.games);
+    } else if (Array.isArray(data.sessions)) {
+      sessionCount = data.sessions.reduce((sum, entry) => sum + (Array.isArray(entry?.sessions) ? entry.sessions.length : 0), 0);
+    }
+  }
+
+  return {
+    parsed,
+    hasGames,
+    hasSessions,
+    hasSettings,
+    hasOverlay,
+    gameCount,
+    sessionCount
+  };
+}
+
+async function applyParsedBackup(info) {
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  const { parsed, hasGames, hasSessions, hasSettings, hasOverlay } = info;
+  const data = parsed.data;
+
+  let gamesModified = false;
+  let settingsModified = false;
+  let importedGamesCount = 0;
+  let importedSessionsCount = 0;
+
+  if (hasGames) {
+    for (const incoming of data.games) {
+      if (!incoming || typeof incoming !== 'object' || !incoming.name) continue;
+      const existing = findMatchingLocalGame(incoming);
+      if (existing) {
+        if (!existing.exe && incoming.exe) existing.exe = incoming.exe;
+        if (!existing.path && incoming.path) existing.path = incoming.path;
+        if (!existing.icon && incoming.icon) {
+          existing.icon = incoming.icon;
+          existing.isCustomIcon = !!incoming.isCustomIcon;
+        }
+        if (!existing.hltbData && incoming.hltbData) {
+          existing.hltbData = JSON.parse(JSON.stringify(incoming.hltbData));
+        }
+        if (!existing.color && incoming.color) existing.color = incoming.color;
+        mergeDlcsIntoGame(existing, incoming.dlcs);
+        if (hasSessions) {
+          importedSessionsCount += mergeSessionsIntoGame(existing, incoming.sessions);
+        }
+        gamesModified = true;
+      } else {
+        const cloned = JSON.parse(JSON.stringify(incoming));
+        if (!cloned.id) cloned.id = genId();
+        if (!Array.isArray(cloned.sessions) || !hasSessions) {
+          cloned.sessions = [];
+        } else {
+          cloned.sessions.sort((a, b) => new Date(b.startTs || 0) - new Date(a.startTs || 0));
+          importedSessionsCount += cloned.sessions.length;
+        }
+        games.push(cloned);
+        importedGamesCount++;
+        gamesModified = true;
+      }
+    }
+  } else if (hasSessions && Array.isArray(data.sessions)) {
+    for (const entry of data.sessions) {
+      if (!entry || !Array.isArray(entry.sessions)) continue;
+      const target = findMatchingLocalGame(entry);
+      if (!target) continue;
+      const added = mergeSessionsIntoGame(target, entry.sessions);
+      if (added > 0) {
+        importedSessionsCount += added;
+        gamesModified = true;
+      }
+    }
+  }
+
+  if (hasSettings) {
+    const oldLang = settings.lang;
+    for (const key of GENERAL_SETTING_KEYS) {
+      if (data.settings[key] !== undefined) {
+        settings[key] = data.settings[key];
+      }
+    }
+    settingsModified = true;
+    if (isElectron) {
+      window.electronAPI.setCloseToTray(!!settings.closeToTray);
+      window.electronAPI.setStartup(!!settings.startMinimized, !!settings.startMinimized);
+      if (window.electronAPI.setAutoLaunchOnGame) {
+        window.electronAPI.setAutoLaunchOnGame(!!settings.autoLaunchOnGame);
+      }
+      if (settings.lang !== oldLang) {
+        window.electronAPI.setLanguage(settings.lang);
+      }
+    }
+    if (typeof applySidebarState === 'function') applySidebarState();
+    applyLanguage();
+    // Sync General tab controls in case user switches back to General tab
+    const minDurSec = settings.minSessionDuration !== undefined ? settings.minSessionDuration : 60;
+    const altTabEnabled = settings.altTabEnabled !== undefined ? !!settings.altTabEnabled : (settings.altTabTimeout > 0);
+    afkSliderEl.value = settings.afkTimeout;
+    afkValEl.textContent = fmtSec(settings.afkTimeout);
+    $('altTabEnabledCheckbox').checked = altTabEnabled;
+    altTabSliderEl.value = settings.altTabTimeout;
+    altTabValEl.textContent = fmtAltTabSec(settings.altTabTimeout);
+    syncAltTabControlsState();
+    minSessionSliderEl.value = minDurSec;
+    minSessionValEl.textContent = fmtMinSessionSec(minDurSec);
+    $('autoSaveCheckbox').checked = !!settings.autoSaveOnClose;
+    $('startupCheckbox').checked = !!settings.startMinimized;
+    $('autoLaunchOnGameCheckbox').checked = !!settings.autoLaunchOnGame;
+    $('closeToTrayCheckbox').checked = settings.closeToTray !== false;
+    $('langSelect').value = settings.lang || 'tr';
+  }
+
+  if (hasOverlay) {
+    const normalized = typeof normalizeOverlaySettings === 'function'
+      ? normalizeOverlaySettings(data.overlay)
+      : { ...(data.overlay || {}) };
+    settings.overlay = { ...normalized };
+    overlayDraft = { ...normalized };
+    settingsModified = true;
+    hydrateOverlayControls();
+    renderOverlayThemePresets();
+    renderOverlayPreviewCard();
+    syncOverlayControlsState();
+    updateOverlayTitlebarBtn();
+    if (isElectron && window.electronAPI?.updateOverlayConfig) {
+      window.electronAPI.updateOverlayConfig(settings.overlay);
+    }
+    if (typeof syncOverlayStatus === 'function') syncOverlayStatus();
+  }
+
+  if (gamesModified) {
+    await saveGames();
+    if (!selectedId && games.length > 0) {
+      selectGame(games[0].id);
+    } else if (selectedId && gameById(selectedId)) {
+      selectGame(selectedId);
+    } else {
+      renderSidebar();
+    }
+  }
+  if (settingsModified) {
+    await saveSettings();
+  }
+
+  refreshBackupTabUI();
+
+  const finalDict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  const parts = [];
+  if (hasGames) parts.push((finalDict.backup_summary_games || 'N games').replace('N', importedGamesCount));
+  if (hasSessions) parts.push((finalDict.backup_summary_sessions || 'N sessions').replace('N', importedSessionsCount));
+  if (hasSettings) parts.push(finalDict.backup_summary_settings || 'General Settings');
+  if (hasOverlay) parts.push(finalDict.backup_summary_overlay || 'HUD Settings');
+  const summaryText = parts.join(', ');
+  toast((finalDict.backup_toast_import_ok || '✅ Import completed (SUMMARY)').replace('SUMMARY', summaryText));
+}
+
+async function handleImportBackup() {
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  let rawContent = null;
+
+  try {
+    if (isElectron && window.electronAPI?.importBackupFile) {
+      const res = await window.electronAPI.importBackupFile();
+      if (res?.canceled) return;
+      if (!res?.ok || typeof res.content !== 'string') {
+        toast(dict.backup_toast_import_err || '❌ Failed to read backup file');
+        return;
+      }
+      rawContent = res.content;
+    } else {
+      rawContent = await new Promise((resolve) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.json,application/json';
+        input.onchange = () => {
+          const file = input.files && input.files[0];
+          if (!file) return resolve(null);
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => resolve(null);
+          reader.readAsText(file, 'utf8');
+        };
+        input.click();
+      });
+      if (!rawContent) return;
+    }
+  } catch (e) {
+    console.error('Import backup read error:', e);
+    toast(dict.backup_toast_import_err || '❌ Failed to read backup file');
+    return;
+  }
+
+  const info = parseAndInspectBackup(rawContent);
+  if (!info) {
+    toast(dict.backup_toast_import_invalid || '❌ Invalid or incompatible backup file');
+    return;
+  }
+  if (!info.hasGames && !info.hasSessions && !info.hasSettings && !info.hasOverlay) {
+    toast(dict.backup_toast_import_empty || '⚠️ No importable data found in backup file');
+    return;
+  }
+
+  const lines = [];
+  if (info.hasGames) lines.push(`• ${(dict.backup_summary_games || 'N games').replace('N', info.gameCount)}`);
+  if (info.hasSessions) lines.push(`• ${(dict.backup_summary_sessions || 'N sessions').replace('N', info.sessionCount)}`);
+  if (info.hasSettings) lines.push(`• ${dict.backup_summary_settings || 'General Settings'}`);
+  if (info.hasOverlay) lines.push(`• ${dict.backup_summary_overlay || 'HUD Settings'}`);
+
+  const title = dict.backup_confirm_import_title || 'Import Backup';
+  const text = (dict.backup_confirm_import_text || 'SUMMARY').replace('SUMMARY', lines.join('\n'));
+  showConfirm(title, text, () => {
+    applyParsedBackup(info);
+  }, 'info');
+}
+
+$('backupExportBtn')?.addEventListener('click', handleExportBackup);
+$('backupImportBtn')?.addEventListener('click', handleImportBackup);
 
 
