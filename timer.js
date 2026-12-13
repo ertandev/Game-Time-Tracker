@@ -260,6 +260,21 @@ function doAutoPause(rollbackMs = 0, reason = null) {
 //  1) Oyun foreground + N saniye input yok  → AFK pause
 //  2) Oyun alt-tab'da N saniye              → alt-tab pause (tolerans süresi geri düşülür)
 function onWinStatus({ procName, idleMs }) {
+  const fgNorm = (procName || '').toLowerCase();
+  lastForegroundProcName = fgNorm;
+
+  // Dual-path instant detection: if a tracked game is in the foreground and no session is active, start it immediately
+  if (appInitialized && !activeState && fgNorm) {
+    const matchedGame = games.find(x => x.exe && x.exe.toLowerCase().replace(/\.exe$/, '') === fgNorm);
+    if (matchedGame) {
+      const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+      startSession(matchedGame.id);
+      if (activeState) activeState.detected = true;
+      toast(dict.toast_game_opened.replace('NAME', matchedGame.name));
+      return;
+    }
+  }
+
   if (!activeState || activeState.isPaused) return;
 
   const g = gameById(activeGameId);
@@ -423,7 +438,7 @@ function pauseSession() {
 }
 function resumeSession() {
   if(!activeState||(!activeState.isPaused&&!activeState.isAutoPaused)) return;
-  activeState.isPaused=false; activeState.isAutoPaused=false; activeState.autoPauseReason=null; activeState.lastTickTs=Date.now();
+  activeState.isPaused=false; activeState.isAutoPaused=false; activeState.autoPauseReason=null; activeState.pausedByClose=false; activeState.lastTickTs=Date.now();
   activeState.lastActiveTs = new Date().toISOString();
   lastGameFocusedMs = Date.now();
   runningMsAtLastFocus = activeState.runningMs;

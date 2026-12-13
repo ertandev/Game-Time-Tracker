@@ -45,7 +45,7 @@ html, body {
 
 .hud-root {
   display: inline-flex;
-  padding: 10px;
+  padding: 4px;
   font-size: calc(16px * var(--hud-scale));
   opacity: var(--hud-opacity);
 }
@@ -59,9 +59,7 @@ html, body {
   border-radius: 0.55em;
   background: rgba(11, 15, 23, var(--hud-bg-opacity));
   border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow:
-    0 6px 20px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   font-family: var(--hud-font);
   color: var(--hud-text-color);
   white-space: nowrap;
@@ -84,17 +82,13 @@ html, body {
 .hud-card.status-running {
   --hud-state-color: var(--hud-running-color);
   border-color: color-mix(in srgb, var(--hud-running-color) 42%, rgba(255, 255, 255, 0.12));
-  box-shadow:
-    0 6px 22px rgba(0, 0, 0, 0.5),
-    0 0 16px color-mix(in srgb, var(--hud-running-color) 20%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .hud-card.status-paused {
   --hud-state-color: var(--hud-paused-color);
   border-color: color-mix(in srgb, var(--hud-paused-color) 45%, rgba(255, 255, 255, 0.12));
-  box-shadow:
-    0 6px 22px rgba(0, 0, 0, 0.5),
-    0 0 14px color-mix(in srgb, var(--hud-paused-color) 18%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .hud-card.status-idle {
@@ -256,9 +250,7 @@ html, body {
   cursor: grab;
   border: 1.5px dashed #00ffa3 !important;
   background: rgba(11, 15, 23, max(0.75, var(--hud-bg-opacity))) !important;
-  box-shadow:
-    0 0 0 2px rgba(0, 255, 163, 0.2),
-    0 10px 26px rgba(0, 0, 0, 0.65) !important;
+  box-shadow: 0 0 0 2px rgba(0, 255, 163, 0.2) !important;
 }
 
 .hud-card.is-edit-mode:active {

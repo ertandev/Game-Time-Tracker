@@ -389,17 +389,68 @@ function parsePowerShellList(stdout) {
 }
 
 // ─── Polling (auto detect open/close) ────────────────────────────────────────
-function startPoller() {
-  if (processPoller) return;
-  const checkProcesses = () => {
-    exec('tasklist /fo csv /nh', { windowsHide: true }, (err, stdout) => {
-      if (err || !mainWindow) return;
+let pollerInFlight = false;
+let pollerInFlightSince = 0;
+
+function sendProcessListToRenderer(names) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  try {
+    mainWindow.webContents.send('process-list', names);
+  } catch {}
+}
+
+function pollProcessesFallback() {
+  execFile(
+    'powershell',
+    ['-NoProfile', '-NonInteractive', '-Command', '(Get-Process).ProcessName | Select-Object -Unique'],
+    { windowsHide: true, timeout: 5000, maxBuffer: 4 * 1024 * 1024 },
+    (err, stdout) => {
+      pollerInFlight = false;
+      if (err || !stdout) return;
+      const seen = new Set();
+      const names = [];
+      for (const raw of stdout.split(/\r?\n/)) {
+        const trimmed = raw.trim();
+        if (!trimmed) continue;
+        const key = (trimmed.toLowerCase().endsWith('.exe') ? trimmed : `${trimmed}.exe`).toLowerCase();
+        if (seen.has(key) || SYSTEM_PROCS.has(key)) continue;
+        seen.add(key);
+        names.push(key);
+      }
+      sendProcessListToRenderer(names);
+    }
+  );
+}
+
+function pollProcessesNow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (pollerInFlight && (Date.now() - pollerInFlightSince) < 8000) return;
+  pollerInFlight = true;
+  pollerInFlightSince = Date.now();
+  execFile(
+    'tasklist',
+    ['/fo', 'csv', '/nh'],
+    { windowsHide: true, timeout: 5000, maxBuffer: 4 * 1024 * 1024 },
+    (err, stdout) => {
+      if (err || !stdout) {
+        if (err) console.warn('tasklist poll failed, falling back to PowerShell:', err.message);
+        pollProcessesFallback();
+        return;
+      }
+      pollerInFlight = false;
       const names = parseTasklist(stdout).map(p => p.name.toLowerCase());
-      mainWindow.webContents.send('process-list', names);
-    });
-  };
-  checkProcesses();
-  processPoller = setInterval(checkProcesses, 3000);
+      sendProcessListToRenderer(names);
+    }
+  );
+}
+
+function startPoller() {
+  if (processPoller) {
+    pollProcessesNow();
+    return;
+  }
+  pollProcessesNow();
+  processPoller = setInterval(pollProcessesNow, 3000);
 }
 
 function stopPoller() {
@@ -407,6 +458,7 @@ function stopPoller() {
     clearInterval(processPoller);
     processPoller = null;
   }
+  pollerInFlight = false;
 }
 
 // ─── Foreground Window + Idle Time Poller ───────────────────────────────
@@ -1040,14 +1092,11 @@ ipcMain.on('set-auto-launch-on-game', (_, value) => {
   syncAutoLaunchOnGame(!!value);
 });
 
-let isWatchingProcesses = false;
 ipcMain.on('set-watchable-games', (_, val) => {
   const shouldWatch = !!val;
-  if (shouldWatch && !isWatchingProcesses) {
-    isWatchingProcesses = true;
+  if (shouldWatch) {
     startPoller();
-  } else if (!shouldWatch && isWatchingProcesses) {
-    isWatchingProcesses = false;
+  } else {
     stopPoller();
   }
 });
@@ -1320,18 +1369,18 @@ if ($found) {
 ipcMain.handle('get-child-processes', (_, parentExeName) =>
   new Promise(resolve => {
     if (process.platform !== 'win32') return resolve([]);
-    const safeExe = parentExeName.replace(/[^a-zA-Z0-9._-]/g, '');
+    const safeExe = parentExeName.replace(/[^a-zA-Z0-9._ -]/g, '').trim();
     if (!safeExe) return resolve([]);
     const nameWithoutExt = safeExe.replace(/\.exe$/i, '');
     const script = `
-$parentName = '${nameWithoutExt}'
+$parentName = '${nameWithoutExt.replace(/'/g, "''")}'
 $parents = Get-Process -Name $parentName -ErrorAction SilentlyContinue
 if (-not $parents) {
     Write-Output "[]"
     exit
 }
 $pids = $parents.Id
-$query = "SELECT Name, ExecutablePath FROM Win32_Process WHERE " + (($pids | ForEach-Object { "ParentProcessId = $_" }) -join " OR ")
+$query = "SELECT ProcessId, Name, ExecutablePath FROM Win32_Process WHERE " + (($pids | ForEach-Object { "ParentProcessId = $_" }) -join " OR ")
 $children = Get-WmiObject -Query $query -ErrorAction SilentlyContinue
 if (-not $children) {
     Write-Output "[]"
@@ -1339,16 +1388,22 @@ if (-not $children) {
 }
 $result = @()
 foreach ($c in $children) {
+    $hasWin = $false
+    try {
+        $gp = Get-Process -Id $c.ProcessId -ErrorAction SilentlyContinue
+        if ($gp -and $gp.MainWindowHandle -ne [IntPtr]::Zero) { $hasWin = $true }
+    } catch {}
     $result += [PSCustomObject]@{
         name = $c.Name
         path = $c.ExecutablePath
+        hasWindow = $hasWin
     }
 }
 Write-Output (ConvertTo-Json -InputObject @($result) -Compress)
 `;
     const buffer = Buffer.from(script, 'utf16le');
     const base64 = buffer.toString('base64');
-    exec(`powershell -NoProfile -NonInteractive -EncodedCommand ${base64}`, { windowsHide: true }, (err, stdout) => {
+    execFile('powershell', ['-NoProfile', '-NonInteractive', '-EncodedCommand', base64], { windowsHide: true, timeout: 6000 }, (err, stdout) => {
       if (err) return resolve([]);
       try {
         const parsed = JSON.parse(stdout.trim());
@@ -1363,7 +1418,7 @@ Write-Output (ConvertTo-Json -InputObject @($result) -Compress)
 ipcMain.handle('check-game-running', (_, { exeName, gamePath }) =>
   new Promise(resolve => {
     if (process.platform !== 'win32') return resolve({ running: false });
-    const safeExe = exeName ? exeName.replace(/[^a-zA-Z0-9._-]/g, '') : '';
+    const safeExe = exeName ? exeName.replace(/[^a-zA-Z0-9._ -]/g, '').trim() : '';
     const standardizedExe = safeExe.toLowerCase().endsWith('.exe') ? safeExe : (safeExe ? safeExe + '.exe' : '');
     const nameWithoutExt = standardizedExe.replace(/\.exe$/i, '');
     
@@ -1380,13 +1435,13 @@ using System;
 using System.Runtime.InteropServices;
 using System.Text;
 public class ProcessPathHelper {
-  [DllImport(\\"kernel32.dll\\", SetLastError = true)]
+  [DllImport("kernel32.dll", SetLastError = true)]
   public static extern IntPtr OpenProcess(int dwDesiredAccess, bool bInheritHandle, int dwProcessId);
 
-  [DllImport(\\"kernel32.dll\\", SetLastError = true, CharSet = CharSet.Auto)]
+  [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Auto)]
   public static extern bool QueryFullProcessImageName(IntPtr hProcess, int dwFlags, StringBuilder lpExeName, ref int lpdwSize);
 
-  [DllImport(\\"kernel32.dll\\", SetLastError = true)]
+  [DllImport("kernel32.dll", SetLastError = true)]
   public static extern bool CloseHandle(IntPtr hObject);
 
   public static string GetProcessPath(int pid) {
@@ -1410,7 +1465,8 @@ public class ProcessPathHelper {
 $gameDir = '${gameDir.replace(/'/g, "''")}'
 $exeName = '${standardizedExe.replace(/'/g, "''")}'
 $nameNoExt = '${nameWithoutExt.replace(/'/g, "''")}'
-$ignored = @('cmd.exe', 'powershell.exe', 'conhost.exe', 'explorer.exe', 'wmic.exe', 'tasklist.exe', 'bash.exe', 'wsl.exe')
+$ignored = @('cmd.exe', 'powershell.exe', 'conhost.exe', 'explorer.exe', 'wmic.exe', 'tasklist.exe', 'bash.exe', 'wsl.exe', 'crashreporter.exe', 'crashreportclient.exe', 'unitycrashhandler64.exe', 'unitycrashhandler32.exe', 'werfault.exe', 'unins000.exe', 'uninstall.exe', 'setup.exe')
+$ignoredPattern = '(crash|bugsplat|webhelper|cefsharp|cefprocess|webengine|anticheat|battleye|beservice|bedaisy|redist|dxsetup|updater|overlay)'
 
 # 1. Fast check if direct process is running by name
 if ($nameNoExt) {
@@ -1426,20 +1482,22 @@ if ($nameNoExt) {
 $runningInDir = @()
 foreach ($p in Get-Process) {
     $name = $p.ProcessName.ToLowerInvariant() + ".exe"
-    if ($ignored -contains $name) { continue }
+    if ($ignored -contains $name -or $name -match $ignoredPattern) { continue }
     
     $path = [ProcessPathHelper]::GetProcessPath($p.Id)
     if ($path -and $path.StartsWith($gameDir, [System.StringComparison]::OrdinalIgnoreCase)) {
         $runningInDir += [PSCustomObject]@{
             Name = $p.ProcessName + ".exe"
             Path = $path
+            HasWindow = ($p.MainWindowHandle -ne [IntPtr]::Zero)
         }
     }
 }
 
 if ($runningInDir) {
     $procArray = @($runningInDir)
-    $act = $procArray[0]
+    $windowed = $procArray | Where-Object { $_.HasWindow } | Select-Object -First 1
+    $act = if ($windowed) { $windowed } else { $procArray[0] }
     $res = @{ running = $true; exeName = $act.Name }
     Write-Output (ConvertTo-Json -InputObject $res -Compress)
 } else {
@@ -1469,7 +1527,7 @@ if ($proc) {
 
     const buffer = Buffer.from(script, 'utf16le');
     const base64 = buffer.toString('base64');
-    exec(`powershell -NoProfile -NonInteractive -EncodedCommand ${base64}`, { windowsHide: true }, (err, stdout) => {
+    execFile('powershell', ['-NoProfile', '-NonInteractive', '-EncodedCommand', base64], { windowsHide: true, timeout: 8000 }, (err, stdout) => {
       if (err) return resolve({ running: false });
       try {
         const parsed = JSON.parse(stdout.trim());
@@ -1979,6 +2037,14 @@ app.whenReady().then(() => {
   });
   powerMonitor.on('lock-screen', () => {
     mainWindow?.webContents.send('power-event', 'lock-screen');
+  });
+  powerMonitor.on('resume', () => {
+    if (!idleProcess || idleProcess.killed) startIdlePoller();
+    if (processPoller) pollProcessesNow();
+  });
+  powerMonitor.on('unlock-screen', () => {
+    if (!idleProcess || idleProcess.killed) startIdlePoller();
+    if (processPoller) pollProcessesNow();
   });
 
   // Auto check for updates on startup (delay to let app load) - silent

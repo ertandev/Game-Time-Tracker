@@ -2743,6 +2743,9 @@ async function init() {
     }
   }
 
+  appInitialized = true;
+  updateWatchState();
+
   syncMissingCoverColors();
 
   // Auto Updater event binding & click listener

@@ -50,6 +50,8 @@ let scanSelectedName = null;
 let scanSelectedPath = null;
 let lastGameFocusedMs = 0;
 let runningMsAtLastFocus = 0;
+let appInitialized = false;
+let lastForegroundProcName = '';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 const $  = id => document.getElementById(id);
@@ -288,7 +290,7 @@ function filteredSessionCount(g, target) {
 
 // ─── Polling Control sync ───────────────────────────────────────────────────
 function updateWatchState() {
-  if (isElectron) {
+  if (isElectron && appInitialized) {
     const hasWatchableGames = games.some(g => g.exe);
     window.electronAPI.setWatchableGames(hasWatchableGames);
   }

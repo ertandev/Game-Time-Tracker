@@ -5,19 +5,33 @@ const IGNORED_CHILD_EXES = new Set([
   'conhost.exe', 'cmd.exe', 'powershell.exe', 'bash.exe', 'wsl.exe',
   'steam.exe', 'steamwebhelper.exe', 'goggalaxy.exe', 'epicgameslauncher.exe', 'galaxyclient.exe',
   'origin.exe', 'ea.exe', 'uplay.exe', 'connect.exe', 'lesta.exe', 'battlenet.exe',
-  'crashreporter.exe', 'unitycrashhandler64.exe', 'unitycrashhandler32.exe', 'werfault.exe',
+  'crashreporter.exe', 'crashreportclient.exe', 'unitycrashhandler64.exe', 'unitycrashhandler32.exe', 'werfault.exe',
   'cefsharp.browsersubprocess.exe', 'chrome.exe', 'firefox.exe', 'msedge.exe',
-  'epicgameslauncher.exe', 'epicwebhelper.exe', 'eadesktop.exe', 'eabackgroundservice.exe',
-  'gamedisplaywnd', 'gameoverlayui.exe', 'socialclubhelper.exe', 'rockstarService.exe',
+  'epicwebhelper.exe', 'eadesktop.exe', 'eabackgroundservice.exe', 'ealink.exe',
+  'gamedisplaywnd', 'gameoverlayui.exe', 'socialclubhelper.exe', 'rockstarservice.exe', 'rockstarerrorhandler.exe',
   'unins000.exe', 'uninstall.exe', 'setup.exe'
 ]);
 
+const IGNORED_HELPER_PATTERN = /(crash|bugsplat|webhelper|cefsharp|cefprocess|webengine|anticheat|battleye|beservice|bedaisy|redist|dxsetup|updater|overlay|socialclub|errorhandler|unins)/i;
+
+function isIgnoredHelperExe(exeName) {
+  if (!exeName) return true;
+  const lower = exeName.toLowerCase();
+  return IGNORED_CHILD_EXES.has(lower) || IGNORED_HELPER_PATTERN.test(lower);
+}
+
 let lastChildDetectionTs = 0;
+let isProcessingProcessList = false;
+let pendingProcessList = null;
+let activeGameMissCount = 0;
 
 async function autoDetectChildExe(g) {
   const now = Date.now();
   if (now - lastChildDetectionTs < 10000) return;
   lastChildDetectionTs = now;
+
+  // Never overwrite an already-resolved engine shipping binary with a helper child
+  if (g.exe && /-shipping\.exe$/i.test(g.exe)) return;
 
   try {
     const children = await window.electronAPI.getChildProcesses(g.exe);
@@ -28,10 +42,11 @@ async function autoDetectChildExe(g) {
 
     for (const child of children) {
       if (!child.name || !child.path) continue;
+      if (child.hasWindow === false) continue;
       const childNameLower = child.name.toLowerCase();
 
       if (childNameLower === g.exe.toLowerCase()) continue;
-      if (IGNORED_CHILD_EXES.has(childNameLower)) continue;
+      if (isIgnoredHelperExe(childNameLower)) continue;
 
       const childPathNorm = child.path.toLowerCase().replace(/\//g, '\\');
       if (childPathNorm.startsWith(parentDir)) {
@@ -40,7 +55,6 @@ async function autoDetectChildExe(g) {
         g.iconAttempted = false;
         await saveGames();
         
-        const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
         const msg = settings.lang === 'tr' 
           ? `🎮 Oyun süreci otomatik olarak algılandı: ${child.name}` 
           : `🎮 Game process auto-detected: ${child.name}`;
@@ -57,17 +71,46 @@ async function autoDetectChildExe(g) {
 }
 
 async function onProcessList(procs) {
+  if (!appInitialized) return;
+  if (isProcessingProcessList) {
+    pendingProcessList = procs;
+    return;
+  }
+  isProcessingProcessList = true;
+  try {
+    await processIncomingProcessList(procs);
+  } finally {
+    isProcessingProcessList = false;
+    if (pendingProcessList) {
+      const next = pendingProcessList;
+      pendingProcessList = null;
+      onProcessList(next);
+    }
+  }
+}
+
+async function processIncomingProcessList(procs) {
   const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  const fgProc = typeof lastForegroundProcName === 'string' ? lastForegroundProcName : '';
+
   for (const g of games) {
     if(!g.exe) continue;
-    const exeKey = g.exe.toLowerCase().replace(/\.exe$/,'');
-    let running = procs.some(p => p === g.exe.toLowerCase() || p.replace(/\.exe$/,'') === exeKey);
+    const exeLower = g.exe.toLowerCase();
+    const exeKey = exeLower.replace(/\.exe$/,'');
+    let running = procs.some(p => p === exeLower || p.replace(/\.exe$/,'') === exeKey)
+      || (fgProc !== '' && fgProc === exeKey);
     const myActive = activeGameId===g.id && activeState;
     if (running && !g.icon && !g.iconAttempted) {
       checkAndFetchIcon(g);
     }
     if (running && myActive) {
+      activeGameMissCount = 0;
       activeState.detected = true;
+      if (activeState.isPaused && activeState.pausedByClose) {
+        activeState.pausedByClose = false;
+        resumeSession();
+        toast(dict.toast_game_opened.replace('NAME', g.name));
+      }
       if (isElectron && g.path) {
         autoDetectChildExe(g);
       }
@@ -79,12 +122,17 @@ async function onProcessList(procs) {
         const checkResult = await window.electronAPI.checkGameRunning({ exeName: g.exe, gamePath: g.path });
         if (checkResult && checkResult.running) {
           running = true;
+          activeGameMissCount = 0;
           if (myActive && activeState) {
             activeState.detected = true;
             autoDetectChildExe(g);
           }
           // Auto-update exe name if it's different (e.g. loader vs actual game exe)
-          if (checkResult.exeName && checkResult.exeName.toLowerCase() !== g.exe.toLowerCase()) {
+          if (
+            checkResult.exeName &&
+            checkResult.exeName.toLowerCase() !== g.exe.toLowerCase() &&
+            !isIgnoredHelperExe(checkResult.exeName)
+          ) {
             console.log(`Auto-updated game exe from folder check: ${g.exe} -> ${checkResult.exeName}`);
             g.exe = checkResult.exeName.toLowerCase();
             g.iconAttempted = false;
@@ -101,6 +149,7 @@ async function onProcessList(procs) {
     }
     
     if(running && !myActive && !activeState) {
+      activeGameMissCount = 0;
       startSession(g.id);
       if (activeState) activeState.detected = true;
       toast(dict.toast_game_opened.replace('NAME', g.name));
@@ -126,6 +175,11 @@ async function onProcessList(procs) {
         continue;
       }
 
+      // Require 2 consecutive missed polls (~6s) to avoid false stops from transient tasklist glitches
+      activeGameMissCount++;
+      if (activeGameMissCount < 2) continue;
+      activeGameMissCount = 0;
+
       if (settings.autoSaveOnClose) {
         stopSession().then(saved => {
           if (saved) {
@@ -134,6 +188,7 @@ async function onProcessList(procs) {
         });
       } else if (activeState && !activeState.isPaused) {
         pauseSession();
+        if (activeState) activeState.pausedByClose = true;
         toast(dict.toast_game_closed_paused.replace('NAME', g.name));
       }
     }
@@ -142,8 +197,10 @@ async function onProcessList(procs) {
   if(selectedId) {
     const g = gameById(selectedId);
     if(g&&g.exe) {
-      const exeKey = g.exe.toLowerCase().replace(/\.exe$/,'');
-      const running = procs.some(p => p === g.exe.toLowerCase() || p.replace(/\.exe$/,'') === exeKey);
+      const exeLower = g.exe.toLowerCase();
+      const exeKey = exeLower.replace(/\.exe$/,'');
+      const running = procs.some(p => p === exeLower || p.replace(/\.exe$/,'') === exeKey)
+        || (fgProc !== '' && fgProc === exeKey);
       const dot = $('autoStatusDot'), txt = $('autoStatusText');
       dot.className='auto-dot'+(running?' active':g.exe?' watching':'');
       txt.textContent=running?dict.exe_running.replace('NAME', g.name):g.exe?dict.exe_waiting:dict.exe_none;
