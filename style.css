@@ -5018,16 +5018,27 @@ body:has(.overlay.open:not(.color-picker-overlay)) .toast-stack{
   padding: 0 10px;
   height: 30px;
   box-sizing: border-box;
+  cursor: pointer;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .sf-group:hover,
-.sf-group:focus-within {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: color-mix(in srgb, var(--game-color, var(--accent)) 45%, rgba(255, 255, 255, 0.18));
+.sf-group:focus-within,
+.sf-group.is-open {
+  background: rgba(255, 255, 255, 0.065);
+  border-color: color-mix(in srgb, var(--game-color, var(--accent)) 50%, rgba(255, 255, 255, 0.18));
+}
+.sf-group.is-open {
+  box-shadow: 0 0 12px color-mix(in srgb, var(--game-color, var(--accent)) 18%, transparent);
 }
 .sf-icon {
   color: var(--muted);
   flex-shrink: 0;
+  pointer-events: none;
+  transition: color 0.18s ease;
+}
+.sf-group:hover .sf-icon,
+.sf-group.is-open .sf-icon {
+  color: var(--game-color, var(--accent));
 }
 .sf-select {
   background: transparent;
@@ -5109,6 +5120,241 @@ body:has(.overlay.open:not(.color-picker-overlay)) .toast-stack{
 .sf-reset-btn.hidden {
   display: none;
 }
+
+/* ─── Custom Themed Select Dropdowns ───────────────────────────────────────── */
+.cs-native-hidden {
+  display: none !important;
+}
+
+.cs-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cs-trigger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cs-trigger-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.cs-chevron {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.18s ease;
+}
+
+.cs-trigger:hover .cs-chevron,
+.cs-trigger.is-open .cs-chevron {
+  color: var(--cs-accent, var(--accent));
+}
+
+.cs-trigger.is-open .cs-chevron {
+  transform: rotate(180deg);
+}
+
+/* Compact variant (Session sort & filter bar) */
+.cs-trigger-compact {
+  background: transparent;
+  border: none;
+  color: hsl(220, 15%, 88%);
+  font-family: var(--fc);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  height: 100%;
+  padding: 0;
+  gap: 6px;
+}
+
+.cs-trigger-compact:hover,
+.cs-trigger-compact.is-open {
+  color: #ffffff;
+}
+
+/* Form-input variant (Settings, Overlay, Add Session modal) */
+.cs-trigger-form {
+  width: 100%;
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 9px 13px;
+  color: var(--text);
+  font-family: var(--fb);
+  font-size: 0.875rem;
+  font-weight: 500;
+  min-height: 39px;
+}
+
+.cs-trigger-form:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--s2) 70%, var(--s1));
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.cs-trigger-form:focus-visible,
+.cs-trigger-form.is-open {
+  border-color: var(--cs-accent, var(--accent));
+  background: color-mix(in srgb, var(--s2) 85%, var(--s1));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cs-accent, var(--accent)) 14%, transparent);
+}
+
+/* Floating Portaled Menu */
+.cs-menu {
+  position: fixed;
+  z-index: 10050;
+  background: rgba(15, 19, 27, 0.94);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 11px;
+  padding: 5px;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.62),
+    0 1px 0 rgba(255, 255, 255, 0.09) inset,
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  user-select: none;
+  opacity: 0;
+  transform: translateY(-5px) scale(0.985);
+  transform-origin: top center;
+  transition: opacity 0.15s cubic-bezier(0.16, 1, 0.3, 1), transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.cs-menu.open-up {
+  transform: translateY(5px) scale(0.985);
+  transform-origin: bottom center;
+}
+
+.cs-menu.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.cs-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--cs-accent, var(--accent)) 45%, rgba(255, 255, 255, 0.16)) transparent;
+}
+
+.cs-menu-list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.cs-menu-list::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 99px;
+  margin: 4px 0;
+}
+
+.cs-menu-list::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--cs-accent, var(--accent)) 45%, rgba(255, 255, 255, 0.18));
+  border-radius: 99px;
+  transition: background 0.15s ease;
+}
+
+.cs-menu-list::-webkit-scrollbar-thumb:hover {
+  background: var(--cs-accent, var(--accent));
+}
+
+.cs-menu-list::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Option Item */
+.cs-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: hsl(220, 15%, 84%);
+  font-family: var(--fb);
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.cs-menu.is-compact .cs-option {
+  padding: 7px 10px;
+  font-family: var(--fc);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.cs-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.cs-option:hover,
+.cs-option.is-focused {
+  background: rgba(255, 255, 255, 0.075);
+  color: #ffffff;
+}
+
+.cs-option.is-selected {
+  background: color-mix(in srgb, var(--cs-accent, var(--accent)) 14%, transparent);
+  border-color: color-mix(in srgb, var(--cs-accent, var(--accent)) 32%, transparent);
+  color: var(--cs-accent, var(--accent));
+  font-weight: 600;
+}
+
+.cs-option.is-selected:hover,
+.cs-option.is-selected.is-focused {
+  background: color-mix(in srgb, var(--cs-accent, var(--accent)) 20%, transparent);
+  color: var(--cs-accent, var(--accent));
+}
+
+.cs-option:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.cs-check {
+  flex-shrink: 0;
+  opacity: 0;
+  transform: scale(0.75);
+  transition: opacity 0.15s ease, transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  color: var(--cs-accent, var(--accent));
+}
+
+.cs-option.is-selected .cs-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
 
 
 
