@@ -1105,7 +1105,8 @@ function renderSidebar() {
     const running = activeGameId===g.id&&activeState&&!activeState.isPaused&&!activeState.isAutoPaused;
     
     const item = document.createElement('div');
-    item.className = `sg-item${selectedId===g.id?' active':''}`;
+    const isStatsOpen = typeof window.isStatsPageOpen === 'function' && window.isStatsPageOpen();
+    item.className = `sg-item${(!isStatsOpen && selectedId===g.id)?' active':''}`;
     item.dataset.gid = g.id;
     item.style.setProperty('--game-color', g.color);
     item.style.setProperty('--game-color-contrast', getContrastTextColor(g.color));
@@ -1220,6 +1221,7 @@ function selectGame(id) {
 
   document.documentElement.style.setProperty('--game-color',g.color);
   document.documentElement.style.setProperty('--game-color-contrast', getContrastTextColor(g.color));
+  if (typeof window.closeStatsPage === 'function') window.closeStatsPage();
   $('welcomeScreen').classList.add('hidden');
   $('gamePage').classList.remove('hidden');
   renderGameHeader(); renderTimer(); renderControls(); renderStatusPill();

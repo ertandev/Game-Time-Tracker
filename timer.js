@@ -471,6 +471,7 @@ async function stopSession() {
   await saveState();
   renderControls(); renderTimer(); renderStatusPill(); renderGameHeader();
   renderSessionList(); renderStats(); renderSidebar();
+  if (typeof window.refreshStatsPageIfOpen === 'function') window.refreshStatsPageIfOpen();
   
   if (!isTooShort) {
     toast(dict.toast_session_saved);
