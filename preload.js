@@ -47,7 +47,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   suspendOverlayShortcut: (suspend) => ipcRenderer.send('overlay-suspend-shortcut', suspend),
   onOverlayShortcutStatus: (cb) => ipcRenderer.on('overlay-shortcut-status', (_, status) => cb(status)),
   exportBackupFile: (payload) => ipcRenderer.invoke('export-backup-file', payload),
-  importBackupFile: () => ipcRenderer.invoke('import-backup-file')
+  importBackupFile: () => ipcRenderer.invoke('import-backup-file'),
+  exportStatsPng: (payload) => ipcRenderer.invoke('export-stats-png', payload)
 });
 
 

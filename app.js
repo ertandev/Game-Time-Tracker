@@ -3088,6 +3088,7 @@ function initCustomSelects() {
 // ─── Init ─────────────────────────────────────────────────────────────────────
 async function init() {
   await loadSettings();
+  if (typeof applyAppTheme === 'function') applyAppTheme(settings.theme);
   await loadGames();
   applyLanguage();
   applySidebarState();

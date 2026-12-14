@@ -23,6 +23,116 @@ const PALETTE = [
   'hsl(170,80%,48%)',  'hsl(55,95%,50%)',
 ];
 
+const APP_THEME_PRESETS = [
+  { id: 'neon-mint',        accent: '#00ffa3', bg: '#0c0e13', glow: '#7b4dff' },
+  { id: 'one-dark-pro',     accent: '#61afef', bg: '#21252b', glow: '#c678dd' },
+  { id: 'dracula',          accent: '#bd93f9', bg: '#1e1f29', glow: '#ff79c6' },
+  { id: 'tokyo-night',      accent: '#7aa2f7', bg: '#16161e', glow: '#bb9af7' },
+  { id: 'monokai-pro',      accent: '#ffd866', bg: '#221f22', glow: '#ff6188' },
+  { id: 'nord',             accent: '#88c0d0', bg: '#242933', glow: '#81a1c1' },
+  { id: 'catppuccin-mocha', accent: '#f5c2e7', bg: '#181825', glow: '#cba6f7' },
+  { id: 'github-dark',      accent: '#58a6ff', bg: '#0d1117', glow: '#3fb950' }
+];
+
+const DEFAULT_APP_THEME = {
+  preset: 'neon-mint',
+  accent: '#00ffa3',
+  bg: '#0c0e13',
+  glow: '#7b4dff'
+};
+
+function _sanitizeHexColor(val, fallback) {
+  if (typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val.trim())) {
+    return val.trim().toLowerCase();
+  }
+  return fallback;
+}
+
+function normalizeAppTheme(raw) {
+  const src = (raw && typeof raw === 'object') ? raw : {};
+  const accent = _sanitizeHexColor(src.accent, DEFAULT_APP_THEME.accent);
+  const bg = _sanitizeHexColor(src.bg, DEFAULT_APP_THEME.bg);
+  const glow = _sanitizeHexColor(src.glow, DEFAULT_APP_THEME.glow);
+  const matched = APP_THEME_PRESETS.find(
+    p => p.accent === accent && p.bg === bg && p.glow === glow
+  );
+  return {
+    preset: matched ? matched.id : 'custom',
+    accent,
+    bg,
+    glow
+  };
+}
+
+function _hexToRgbObj(hex) {
+  const clean = _sanitizeHexColor(hex, '#00ffa3').slice(1);
+  return {
+    r: parseInt(clean.slice(0, 2), 16),
+    g: parseInt(clean.slice(2, 4), 16),
+    b: parseInt(clean.slice(4, 6), 16)
+  };
+}
+
+function _rgbToHslObj(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h = 0, s = 0;
+  const l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+      case g: h = ((b - r) / d + 2) / 6; break;
+      case b: h = ((r - g) / d + 4) / 6; break;
+    }
+  }
+  return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+}
+
+function applyAppTheme(themeObj) {
+  if (typeof document === 'undefined' || !document.documentElement) return;
+  const t = normalizeAppTheme(themeObj || (settings && settings.theme));
+  const root = document.documentElement;
+
+  const accRgb = _hexToRgbObj(t.accent);
+  const accHsl = _rgbToHslObj(accRgb.r, accRgb.g, accRgb.b);
+  const bgRgb = _hexToRgbObj(t.bg);
+  const bgHsl = _rgbToHslObj(bgRgb.r, bgRgb.g, bgRgb.b);
+  const glowRgb = _hexToRgbObj(t.glow);
+
+  root.style.setProperty('--accent', t.accent);
+  root.style.setProperty('--accent-rgb', `${accRgb.r}, ${accRgb.g}, ${accRgb.b}`);
+  root.style.setProperty('--accent-dim', `hsl(${accHsl.h}, ${accHsl.s}%, ${Math.max(18, accHsl.l - 15)}%)`);
+  root.style.setProperty('--accent-glow', `rgba(${accRgb.r}, ${accRgb.g}, ${accRgb.b}, 0.25)`);
+  root.style.setProperty('--glow2-rgb', `${glowRgb.r}, ${glowRgb.g}, ${glowRgb.b}`);
+  root.style.setProperty('--bg', t.bg);
+
+  if (bgHsl.l < 50) {
+    root.dataset.themeMode = 'dark';
+    root.style.setProperty('--titlebar-bg', `hsl(${bgHsl.h}, ${Math.min(100, bgHsl.s + 2)}%, ${Math.max(2, bgHsl.l + 1)}%)`);
+    root.style.setProperty('--s1', `hsl(${bgHsl.h}, ${Math.max(4, bgHsl.s - 2)}%, ${Math.min(95, bgHsl.l + 4)}%)`);
+    root.style.setProperty('--s2', `hsl(${bgHsl.h}, ${Math.max(4, bgHsl.s - 4)}%, ${Math.min(95, bgHsl.l + 8)}%)`);
+    root.style.setProperty('--s3', `hsl(${bgHsl.h}, ${Math.max(4, bgHsl.s - 6)}%, ${Math.min(95, bgHsl.l + 13)}%)`);
+    root.style.setProperty('--border', `hsl(${bgHsl.h}, ${Math.max(4, bgHsl.s - 5)}%, ${Math.min(90, bgHsl.l + 16)}%)`);
+    root.style.setProperty('--text', `hsl(${bgHsl.h}, 15%, 95%)`);
+    root.style.setProperty('--muted', `hsl(${bgHsl.h}, 12%, 56%)`);
+  } else {
+    root.dataset.themeMode = 'light';
+    root.style.setProperty('--titlebar-bg', `hsl(${bgHsl.h}, ${Math.max(6, bgHsl.s)}%, ${Math.max(10, bgHsl.l - 4)}%)`);
+    root.style.setProperty('--s1', `hsl(${bgHsl.h}, ${Math.max(6, bgHsl.s - 2)}%, ${Math.max(10, bgHsl.l - 5)}%)`);
+    root.style.setProperty('--s2', `hsl(${bgHsl.h}, ${Math.max(6, bgHsl.s - 4)}%, ${Math.max(10, bgHsl.l - 9)}%)`);
+    root.style.setProperty('--s3', `hsl(${bgHsl.h}, ${Math.max(6, bgHsl.s - 5)}%, ${Math.max(10, bgHsl.l - 14)}%)`);
+    root.style.setProperty('--border', `hsl(${bgHsl.h}, ${Math.max(6, bgHsl.s - 4)}%, ${Math.max(15, bgHsl.l - 18)}%)`);
+    root.style.setProperty('--text', `hsl(${bgHsl.h}, 22%, 14%)`);
+    root.style.setProperty('--muted', `hsl(${bgHsl.h}, 14%, 42%)`);
+  }
+
+  if (typeof window !== 'undefined' && typeof window.refreshStatsPageIfOpen === 'function') {
+    window.refreshStatsPageIfOpen();
+  }
+}
+
 // ─── State ───────────────────────────────────────────────────────────────────
 let games        = [];   // [{id,name,exe,color,sessions:[]}]
 let settings = {
@@ -37,6 +147,7 @@ let settings = {
   sidebarCollapsed: false,
   sidebarWidth: 240,
   lang: (typeof navigator !== 'undefined' && navigator.language && navigator.language.startsWith('tr')) ? 'tr' : 'en',
+  theme: { ...DEFAULT_APP_THEME },
   overlay: _normalizeOverlaySettings({})
 };
 let selectedId   = null; // currently viewed game id
@@ -373,9 +484,11 @@ async function loadSettings() {
       ...s,
       altTabEnabled: migratedAltTabEnabled,
       altTabTimeout: migratedAltTabTimeout,
+      theme: normalizeAppTheme(s.theme),
       overlay: _normalizeOverlaySettings(s.overlay)
     };
   }
+  settings.theme = normalizeAppTheme(settings.theme);
   settings.overlay = _normalizeOverlaySettings(settings.overlay);
   if (isElectron) {
     window.electronAPI.setCloseToTray(settings.closeToTray !== false);

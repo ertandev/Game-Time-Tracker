@@ -47,6 +47,126 @@ const OVERLAY_PRESET_LABELS = {
   'violet': { tr: 'Mor Neon', en: 'Violet' }
 };
 
+const APP_THEME_PRESET_LABELS = {
+  'neon-mint':        { tr: 'Neon Mint',        en: 'Neon Mint' },
+  'one-dark-pro':     { tr: 'One Dark Pro',     en: 'One Dark Pro' },
+  'dracula':          { tr: 'Dracula',          en: 'Dracula' },
+  'tokyo-night':      { tr: 'Tokyo Night',      en: 'Tokyo Night' },
+  'monokai-pro':      { tr: 'Monokai Pro',      en: 'Monokai Pro' },
+  'nord':             { tr: 'Nord',             en: 'Nord' },
+  'catppuccin-mocha': { tr: 'Catppuccin Mocha', en: 'Catppuccin Mocha' },
+  'github-dark':      { tr: 'GitHub Dark',      en: 'GitHub Dark' }
+};
+
+let appThemeCustomOpen = false;
+
+function syncAppThemeDrawerState() {
+  const drawer = $('appThemeColorDrawer');
+  const palBtn = $('appThemeCustomizeBtn');
+  if (drawer) drawer.classList.toggle('hidden', !appThemeCustomOpen);
+  if (palBtn) {
+    palBtn.classList.toggle('is-active', appThemeCustomOpen);
+    palBtn.setAttribute('aria-expanded', String(appThemeCustomOpen));
+  }
+}
+
+function renderAppThemePresets() {
+  const container = $('appThemePresets');
+  if (!container || typeof APP_THEME_PRESETS === 'undefined') return;
+  const lang = settings.lang || 'tr';
+  const cur = typeof normalizeAppTheme === 'function' ? normalizeAppTheme(settings.theme) : (settings.theme || {});
+  container.innerHTML = '';
+
+  let activeLabel = lang === 'tr' ? 'Özel' : 'Custom';
+
+  for (const preset of APP_THEME_PRESETS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dock-theme-orb';
+    btn.dataset.appPresetId = preset.id;
+    const label = (APP_THEME_PRESET_LABELS[preset.id] && APP_THEME_PRESET_LABELS[preset.id][lang]) || preset.id;
+    btn.dataset.tooltip = label;
+    btn.setAttribute('aria-label', label);
+
+    const active = cur.accent === preset.accent && cur.bg === preset.bg && cur.glow === preset.glow;
+    if (active) activeLabel = label;
+    btn.classList.toggle('active', active);
+    btn.style.setProperty('--tc-accent', preset.accent);
+    btn.style.setProperty('--tc-glow', preset.glow);
+
+    btn.innerHTML = `<svg class="dock-orb-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+
+    btn.addEventListener('click', () => {
+      settings.theme = normalizeAppTheme({
+        preset: preset.id,
+        accent: preset.accent,
+        bg: preset.bg,
+        glow: preset.glow
+      });
+      applyAppTheme(settings.theme);
+      syncAppThemeColorInputs();
+      saveSettings();
+    });
+    container.appendChild(btn);
+  }
+
+  const labelEl = $('appThemeActiveLabel');
+  if (labelEl) labelEl.textContent = activeLabel;
+  syncAppThemeDrawerState();
+}
+
+function syncAppThemeColorInputs() {
+  const cur = typeof normalizeAppTheme === 'function' ? normalizeAppTheme(settings.theme) : (settings.theme || {});
+  const def = typeof DEFAULT_APP_THEME !== 'undefined' ? DEFAULT_APP_THEME : { accent: '#00ffa3', bg: '#0c0e13', glow: '#7b4dff' };
+  const setCard = (swatchId, hexId, val) => {
+    const sw = $(swatchId);
+    const hx = $(hexId);
+    if (sw) sw.style.background = val;
+    if (hx) hx.textContent = val;
+  };
+  setCard('appThemeAccentSwatch', 'appThemeAccentHex', cur.accent);
+  setCard('appThemeBgSwatch', 'appThemeBgHex', cur.bg);
+  setCard('appThemeGlowSwatch', 'appThemeGlowHex', cur.glow);
+
+  const resetBtn = $('appThemeResetBtn');
+  if (resetBtn) {
+    const isDefault = cur.accent === def.accent && cur.bg === def.bg && cur.glow === def.glow;
+    resetBtn.classList.toggle('hidden', isDefault);
+  }
+  renderAppThemePresets();
+}
+
+function openAppThemeColorPicker(field, labelKey) {
+  if (typeof window.openCustomColorPicker !== 'function') return;
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  const cur = typeof normalizeAppTheme === 'function' ? normalizeAppTheme(settings.theme) : (settings.theme || {});
+  const def = typeof DEFAULT_APP_THEME !== 'undefined' ? DEFAULT_APP_THEME : { accent: '#00ffa3', bg: '#0c0e13', glow: '#7b4dff' };
+  const label = dict[labelKey] || field;
+  const sectionLabel = dict.settings_section_theme || 'Görünüm ve Tema';
+  window.openCustomColorPicker({
+    subtitle: `${sectionLabel} — ${label}`,
+    initialColor: cur[field],
+    defaultColor: def[field],
+    defaultLabel: dict.color_picker_reset_default || 'Varsayılan Renge Dön',
+    onChange: (hex) => {
+      settings.theme = normalizeAppTheme({ ...cur, [field]: hex });
+      applyAppTheme(settings.theme);
+      syncAppThemeColorInputs();
+    },
+    onSave: (hex) => {
+      settings.theme = normalizeAppTheme({ ...cur, [field]: hex });
+      applyAppTheme(settings.theme);
+      syncAppThemeColorInputs();
+      saveSettings();
+    },
+    onCancel: (orig) => {
+      settings.theme = normalizeAppTheme({ ...cur, [field]: orig });
+      applyAppTheme(settings.theme);
+      syncAppThemeColorInputs();
+    }
+  });
+}
+
 function getOverlayFontStack(fontFamily) {
   switch (fontFamily) {
     case 'Orbitron': return "'Orbitron', monospace";
@@ -249,27 +369,34 @@ function renderOverlayThemePresets() {
   for (const preset of OVERLAY_THEME_PRESETS) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'overlay-preset-chip';
+    btn.className = 'theme-visual-card theme-visual-hud';
     btn.dataset.presetId = preset.id;
     const active =
       overlayDraft.textColor === preset.textColor &&
       overlayDraft.runningColor === preset.runningColor &&
       overlayDraft.pausedColor === preset.pausedColor;
     btn.classList.toggle('active', active);
+    btn.style.setProperty('--tc-accent', preset.runningColor);
+    btn.style.setProperty('--tc-text', preset.textColor);
+    btn.style.setProperty('--tc-paused', preset.pausedColor);
 
-    const dots = document.createElement('span');
-    dots.className = 'overlay-preset-dots';
-    [preset.textColor, preset.runningColor, preset.pausedColor].forEach(c => {
-      const dot = document.createElement('span');
-      dot.style.background = c;
-      dots.appendChild(dot);
-    });
+    const label = (OVERLAY_PRESET_LABELS[preset.id] && OVERLAY_PRESET_LABELS[preset.id][lang]) || preset.id;
+    btn.innerHTML = `
+      <span class="tvc-preview tvc-hud-preview" aria-hidden="true">
+        <span class="tvc-hud-pill">
+          <i class="tvc-hud-dot"></i>
+          <span class="tvc-hud-time">01:24</span>
+          <i class="tvc-hud-pause-bar"></i>
+        </span>
+      </span>
+      <span class="tvc-footer">
+        <span class="tvc-name">${label}</span>
+        <span class="tvc-check" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" width="10" height="10"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        </span>
+      </span>
+    `;
 
-    const text = document.createElement('span');
-    text.textContent = (OVERLAY_PRESET_LABELS[preset.id] && OVERLAY_PRESET_LABELS[preset.id][lang]) || preset.id;
-
-    btn.appendChild(dots);
-    btn.appendChild(text);
     btn.addEventListener('click', () => {
       overlayDraft.textColor = preset.textColor;
       overlayDraft.runningColor = preset.runningColor;
@@ -565,6 +692,7 @@ function switchSettingsTab(tab) {
 }
 
 window.refreshOverlaySettingsI18n = () => {
+  renderAppThemePresets();
   renderOverlayThemePresets();
   renderOverlayPreviewCard();
   syncOverlayControlsState();
@@ -604,6 +732,7 @@ function openSettingsModal(initialTab = 'general') {
   }
   populateOverlaySettingsUI();
   populateDisplaySelect();
+  syncAppThemeColorInputs();
 
   $('settingsOverlay').classList.add('open');
   switchSettingsTab(initialTab);
@@ -722,29 +851,20 @@ function makeValEditable(valEl, sliderEl, maxVal, formatter = fmtSec) {
   }, { passive: false });
 }
 
-// Add mouse wheel adjust support for range sliders while preventing page scroll
-function bindSliderWheel(sliderEl, maxVal, step) {
-  sliderEl.addEventListener('wheel', e => {
+// Allow 1-step precision with keyboard arrow keys on focused sliders (without wheel hijacking page scroll)
+function bindSliderKeyboardPrecision(sliderEl) {
+  sliderEl.addEventListener('keydown', e => {
     if (sliderEl.disabled) return;
-    e.preventDefault();
-    const minVal = sliderEl.min !== '' && !isNaN(Number(sliderEl.min)) ? Number(sliderEl.min) : 0;
-    let val = parseInt(sliderEl.value, 10);
-    if (isNaN(val)) val = minVal;
-    if (e.deltaY < 0) {
-      val = Math.min(maxVal, val + step);
-    } else if (e.deltaY > 0) {
-      val = Math.max(minVal, val - step);
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      isManualChange = true;
+      requestAnimationFrame(() => { isManualChange = false; });
     }
-    isManualChange = true;
-    sliderEl.value = val;
-    sliderEl.dispatchEvent(new Event('input'));
-    isManualChange = false;
-  }, { passive: false });
+  });
 }
 
-bindSliderWheel(afkSliderEl, 3600, 1);
-bindSliderWheel(altTabSliderEl, 600, 1);
-bindSliderWheel(minSessionSliderEl, 600, 1);
+bindSliderKeyboardPrecision(afkSliderEl);
+bindSliderKeyboardPrecision(altTabSliderEl);
+bindSliderKeyboardPrecision(minSessionSliderEl);
 
 afkValEl.addEventListener('click', () => makeValEditable(afkValEl, afkSliderEl, 3600));
 altTabValEl.addEventListener('click', () => {
@@ -1007,6 +1127,26 @@ $('overlayPausedColorBtn')?.addEventListener('click', () => {
   openOverlayColorPicker('pausedColor', 'overlay_color_paused', 'paused');
 });
 
+$('appThemeCustomizeBtn')?.addEventListener('click', () => {
+  appThemeCustomOpen = !appThemeCustomOpen;
+  syncAppThemeDrawerState();
+});
+$('appThemeAccentBtn')?.addEventListener('click', () => {
+  openAppThemeColorPicker('accent', 'theme_color_accent');
+});
+$('appThemeBgBtn')?.addEventListener('click', () => {
+  openAppThemeColorPicker('bg', 'theme_color_bg');
+});
+$('appThemeGlowBtn')?.addEventListener('click', () => {
+  openAppThemeColorPicker('glow', 'theme_color_glow');
+});
+$('appThemeResetBtn')?.addEventListener('click', () => {
+  settings.theme = typeof normalizeAppTheme === 'function' ? normalizeAppTheme({}) : { accent: '#00ffa3', bg: '#0c0e13', glow: '#7b4dff' };
+  applyAppTheme(settings.theme);
+  syncAppThemeColorInputs();
+  saveSettings();
+});
+
 $('overlayShowStatusTextCheckbox').addEventListener('change', (e) => {
   overlayDraft.showStatusText = e.target.checked;
   pushOverlayDraftLive();
@@ -1153,9 +1293,12 @@ $('resetSettingsBtn').addEventListener('click', () => {
       sidebarCollapsed: false,
       sidebarWidth: 240,
       lang: navigator.language.startsWith('tr') ? 'tr' : 'en',
+      theme: typeof normalizeAppTheme === 'function' ? normalizeAppTheme({}) : {},
       overlay: typeof normalizeOverlaySettings === 'function' ? normalizeOverlaySettings({}) : {}
     };
     saveSettings();
+    if (typeof applyAppTheme === 'function') applyAppTheme(settings.theme);
+    syncAppThemeColorInputs();
     overlayEditModeActive = false;
     stopOverlayHotkeyRecording();
     setOverlayHotkeyFeedback(null, '');
@@ -1308,6 +1451,27 @@ $('deleteAllDataBtn').addEventListener('click', () => {
     overlayTextColorBtn: () => resetOverlayField('textColor'),
     overlayRunningColorBtn: () => resetOverlayField('runningColor'),
     overlayPausedColorBtn: () => resetOverlayField('pausedColor'),
+    appThemeAccentBtn: () => {
+      const def = typeof DEFAULT_APP_THEME !== 'undefined' ? DEFAULT_APP_THEME.accent : '#00ffa3';
+      settings.theme = normalizeAppTheme({ ...settings.theme, accent: def });
+      applyAppTheme(settings.theme);
+      syncAppThemeColorInputs();
+      saveSettings();
+    },
+    appThemeBgBtn: () => {
+      const def = typeof DEFAULT_APP_THEME !== 'undefined' ? DEFAULT_APP_THEME.bg : '#0c0e13';
+      settings.theme = normalizeAppTheme({ ...settings.theme, bg: def });
+      applyAppTheme(settings.theme);
+      syncAppThemeColorInputs();
+      saveSettings();
+    },
+    appThemeGlowBtn: () => {
+      const def = typeof DEFAULT_APP_THEME !== 'undefined' ? DEFAULT_APP_THEME.glow : '#7b4dff';
+      settings.theme = normalizeAppTheme({ ...settings.theme, glow: def });
+      applyAppTheme(settings.theme);
+      syncAppThemeColorInputs();
+      saveSettings();
+    },
     overlayTimerModeGroup: () => resetOverlayField('timerMode'),
     overlayShowStatusTextCheckbox: () => resetOverlayField('showStatusText'),
     overlayShowGameNameCheckbox: () => resetOverlayField('showGameName')
@@ -1315,7 +1479,7 @@ $('deleteAllDataBtn').addEventListener('click', () => {
 
   function resolveResetTarget(el) {
     if (!el) return null;
-    const directIds = ['overlayTextColorBtn', 'overlayRunningColorBtn', 'overlayPausedColorBtn', 'overlayHotkeyRecorderGroup'];
+    const directIds = ['overlayTextColorBtn', 'overlayRunningColorBtn', 'overlayPausedColorBtn', 'overlayHotkeyRecorderGroup', 'appThemeAccentBtn', 'appThemeBgBtn', 'appThemeGlowBtn'];
     for (const id of directIds) {
       if (el.closest(`#${id}`)) return RESET_HANDLERS[id];
     }
@@ -1416,7 +1580,8 @@ const GENERAL_SETTING_KEYS = [
   'closeToTray',
   'sidebarCollapsed',
   'sidebarWidth',
-  'lang'
+  'lang',
+  'theme'
 ];
 
 function buildBackupPayload(options) {
@@ -1721,6 +1886,11 @@ async function applyParsedBackup(info) {
     $('autoLaunchOnGameCheckbox').checked = !!settings.autoLaunchOnGame;
     $('closeToTrayCheckbox').checked = settings.closeToTray !== false;
     $('langSelect').value = settings.lang || 'tr';
+    if (typeof normalizeAppTheme === 'function') {
+      settings.theme = normalizeAppTheme(settings.theme);
+      applyAppTheme(settings.theme);
+      syncAppThemeColorInputs();
+    }
   }
 
   if (hasOverlay) {

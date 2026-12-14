@@ -732,6 +732,194 @@ ipcMain.handle('export-backup-file', async (_, { content, defaultFileName } = {}
   }
 });
 
+ipcMain.handle('export-stats-png', async (_, payload = {}) => {
+  const {
+    html = '',
+    rootStyle = '',
+    themeMode = 'dark',
+    bgColor = '#0c0e13',
+    width = 1120,
+    defaultFileName = 'gametime-tracker-stats.png'
+  } = payload;
+
+  let exportWin = null;
+  let tempHtmlPath = null;
+  try {
+    const isTr = currentLang === 'tr';
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+      title: isTr ? 'İstatistikleri PNG Olarak Kaydet' : 'Save Statistics as PNG',
+      defaultPath: defaultFileName,
+      filters: [{ name: 'PNG Image', extensions: ['png'] }]
+    });
+    if (canceled || !filePath) return { canceled: true };
+
+    const { pathToFileURL } = require('url');
+    const baseHref = pathToFileURL(__dirname).href.replace(/\/?$/, '/');
+    const captureW = Math.max(880, Math.min(1600, Math.round(Number(width) || 1120)));
+
+    const docHtml = `<!DOCTYPE html>
+<html lang="${isTr ? 'tr' : 'en'}" data-theme-mode="${themeMode === 'light' ? 'light' : 'dark'}" style="${String(rootStyle).replace(/"/g, '&quot;')}">
+<head>
+  <meta charset="UTF-8" />
+  <base href="${baseHref}" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    html, body {
+      height: auto !important;
+      min-height: 0 !important;
+      overflow: visible !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      background: var(--bg) !important;
+      display: block !important;
+    }
+    .export-shell {
+      position: relative;
+      width: ${captureW}px;
+      padding: 28px 32px 24px;
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+    .export-shell .bg-grid,
+    .export-shell .bg-glow {
+      position: absolute !important;
+    }
+    .export-shell .stats-page {
+      position: relative;
+      z-index: 1;
+      max-width: none !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    .export-shell .stats-filters,
+    .export-shell #statsDonutBackBtn,
+    .export-shell .stats-game-banner-actions,
+    .export-shell .stats-heatmap-nav button,
+    .export-shell .stats-kpi-open-cue,
+    .export-shell .skd-back-btn,
+    .export-shell .skd-tabs,
+    .export-shell .skd-mh-actions {
+      display: none !important;
+    }
+    .export-shell .stats-game-banner {
+      animation: none !important;
+    }
+    .export-shell .stats-heatmap-wrap {
+      overflow: visible !important;
+    }
+    .export-shell .stats-donut-legend {
+      overflow: hidden !important;
+    }
+    .export-brand-footer {
+      position: relative;
+      z-index: 1;
+      margin-top: 18px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--fc);
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+    .export-brand-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--fd);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--text);
+    }
+    .export-brand-left img {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+    }
+    .export-brand-accent {
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <div class="export-shell">
+    <div class="bg-grid"></div>
+    <div class="bg-glow glow-1"></div>
+    <div class="bg-glow glow-2"></div>
+    ${html}
+  </div>
+</body>
+</html>`;
+
+    tempHtmlPath = path.join(app.getPath('temp'), `gtt-stats-export-${Date.now()}.html`);
+    fs.writeFileSync(tempHtmlPath, docHtml, 'utf8');
+
+    exportWin = new BrowserWindow({
+      width: captureW,
+      height: 900,
+      show: false,
+      frame: false,
+      backgroundColor: /^#[0-9a-fA-F]{6}$/.test(bgColor) ? bgColor : '#0c0e13',
+      webPreferences: {
+        offscreen: true,
+        contextIsolation: true,
+        nodeIntegration: false
+      }
+    });
+
+    await exportWin.loadFile(tempHtmlPath);
+
+    const measuredH = await exportWin.webContents.executeJavaScript(`
+      (async () => {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        const imgs = Array.from(document.querySelectorAll('img'));
+        await Promise.race([
+          Promise.all(imgs.map(img => {
+            if (img.complete) return img.decode ? img.decode().catch(() => {}) : Promise.resolve();
+            return new Promise(res => {
+              img.addEventListener('load', () => {
+                if (img.decode) img.decode().catch(() => {}).finally(res);
+                else res();
+              }, { once: true });
+              img.addEventListener('error', res, { once: true });
+            });
+          })),
+          new Promise(res => setTimeout(res, 4000))
+        ]);
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const shell = document.querySelector('.export-shell');
+        return Math.ceil(shell ? shell.getBoundingClientRect().height : document.documentElement.scrollHeight);
+      })()
+    `);
+
+    const finalH = Math.max(420, Math.min(8000, Number(measuredH) || 900));
+    exportWin.setSize(captureW, finalH);
+    exportWin.setContentSize(captureW, finalH);
+    if (typeof exportWin.webContents.invalidate === 'function') {
+      exportWin.webContents.invalidate();
+    }
+    await new Promise(resolve => setTimeout(resolve, 220));
+
+    const image = await exportWin.webContents.capturePage();
+    fs.writeFileSync(filePath, image.toPNG());
+    return { ok: true, filePath };
+  } catch (e) {
+    console.error('Failed to export stats PNG:', e);
+    return { ok: false, error: e.message };
+  } finally {
+    if (exportWin && !exportWin.isDestroyed()) {
+      exportWin.destroy();
+    }
+    if (tempHtmlPath) {
+      try { fs.unlinkSync(tempHtmlPath); } catch {}
+    }
+  }
+});
+
 ipcMain.handle('import-backup-file', async () => {
   try {
     const isTr = currentLang === 'tr';
