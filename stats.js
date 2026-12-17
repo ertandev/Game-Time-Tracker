@@ -442,12 +442,19 @@
       const allOpt = document.createElement('option');
       allOpt.value = 'all';
       allOpt.textContent = dict.stats_game_all || 'Tüm Oyunlar';
+      if (sortedGames.length > 0) {
+        allOpt.dataset.meta = `${sortedGames.length} ${dict.stats_games_unit || 'oyun'}`;
+        allOpt.dataset.dividerAfter = '1';
+      }
       gameSel.appendChild(allOpt);
 
       sortedGames.forEach(g => {
         const opt = document.createElement('option');
         opt.value = g.id;
         opt.textContent = g.name;
+        if (g.color) opt.dataset.dotColor = g.color;
+        const totalMs = totalsByGame.get(g.id) || 0;
+        if (totalMs > 0) opt.dataset.meta = fmtCompactHours(totalMs);
         gameSel.appendChild(opt);
       });
       if (selectedGameFilter !== 'all' && !sortedGames.some(g => g.id === selectedGameFilter)) {

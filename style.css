@@ -5574,6 +5574,7 @@ body:has(.overlay.open:not(.color-picker-overlay)) .toast-stack{
 
 .cs-menu.is-compact .cs-option {
   padding: 7px 10px;
+  gap: 8px;
   font-family: var(--fc);
   font-size: 0.75rem;
   font-weight: 600;
@@ -5623,6 +5624,147 @@ body:has(.overlay.open:not(.color-picker-overlay)) .toast-stack{
 .cs-option.is-selected .cs-check {
   opacity: 1;
   transform: scale(1);
+}
+
+/* Searchable Custom Select Header & Option Metadata */
+.cs-search-wrap {
+  padding: 2px 2px 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.cs-search-wrap.hidden {
+  display: none;
+}
+
+.cs-search-box {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cs-search-box:focus-within {
+  background: rgba(255, 255, 255, 0.075);
+  border-color: color-mix(in srgb, var(--cs-accent, var(--accent)) 56%, rgba(255, 255, 255, 0.16));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--cs-accent, var(--accent)) 14%, transparent);
+}
+
+.cs-search-icon {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: color 0.16s ease;
+}
+
+.cs-search-box:focus-within .cs-search-icon {
+  color: var(--cs-accent, var(--accent));
+}
+
+.cs-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  user-select: text;
+  color: #ffffff;
+  font-family: var(--fc);
+  font-size: 0.76rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.cs-search-input::placeholder {
+  color: var(--muted);
+  opacity: 0.82;
+}
+
+.cs-search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.cs-search-clear:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.cs-search-clear.hidden {
+  display: none;
+}
+
+.cs-option-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--cs-dot-color, var(--cs-accent, var(--accent)));
+  box-shadow: 0 0 6px color-mix(in srgb, var(--cs-dot-color, var(--cs-accent, var(--accent))) 45%, transparent);
+}
+
+.cs-option-meta {
+  flex-shrink: 0;
+  font-family: var(--fc);
+  font-size: 0.68rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  margin-left: 2px;
+  transition: color 0.14s ease;
+}
+
+.cs-option:hover .cs-option-meta,
+.cs-option.is-focused .cs-option-meta {
+  color: hsl(220, 15%, 72%);
+}
+
+.cs-option.is-selected .cs-option-meta {
+  color: color-mix(in srgb, var(--cs-accent, var(--accent)) 82%, #ffffff);
+}
+
+.cs-match {
+  background: color-mix(in srgb, var(--cs-accent, var(--accent)) 22%, transparent);
+  color: #ffffff;
+  border-radius: 3px;
+  padding: 0 1px;
+}
+
+.cs-option.is-selected .cs-match {
+  background: color-mix(in srgb, var(--cs-accent, var(--accent)) 28%, transparent);
+  color: var(--cs-accent, var(--accent));
+}
+
+.cs-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.07);
+  margin: 3px 6px;
+  flex-shrink: 0;
+}
+
+.cs-empty {
+  padding: 18px 12px;
+  text-align: center;
+  color: var(--muted);
+  font-family: var(--fc);
+  font-size: 0.74rem;
+  font-weight: 500;
+  user-select: none;
 }
 
 /* ─── Statistics & Analytics Dashboard ─────────────────────────────────────── */

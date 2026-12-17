@@ -2704,17 +2704,159 @@ function initCustomSelects() {
   const valueDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
   const indexDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'selectedIndex');
 
+  function getI18nText(key, fallback) {
+    if (key && typeof TRANSLATIONS !== 'undefined') {
+      const lang = (typeof settings !== 'undefined' && settings?.lang) ? settings.lang : 'tr';
+      const dict = TRANSLATIONS[lang] || TRANSLATIONS.tr;
+      if (dict && dict[key]) return dict[key];
+    }
+    return fallback;
+  }
+
+  function buildSearchIndex(text) {
+    const src = String(text || '');
+    let norm = '';
+    const map = [];
+    for (let i = 0; i < src.length; i++) {
+      let c = src[i];
+      if (c === 'İ' || c === 'I' || c === 'ı') {
+        c = 'i';
+      } else {
+        c = c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      }
+      for (let j = 0; j < c.length; j++) {
+        norm += c[j];
+        map.push(i);
+      }
+    }
+    return { norm, map };
+  }
+
+  function parseSearchTokens(query) {
+    const trimmed = String(query || '').trim();
+    if (!trimmed) return [];
+    return buildSearchIndex(trimmed).norm.split(/\s+/).filter(Boolean);
+  }
+
+  function matchOptionLabel(label, tokens) {
+    if (!tokens.length) return { matched: true, mask: null };
+    const { norm, map } = buildSearchIndex(label);
+    const mask = new Array(label.length).fill(false);
+    for (const tok of tokens) {
+      const idx = norm.indexOf(tok);
+      if (idx === -1) return { matched: false, mask: null };
+      for (let k = idx; k < idx + tok.length; k++) {
+        mask[map[k]] = true;
+      }
+    }
+    return { matched: true, mask };
+  }
+
+  function appendHighlightedLabel(container, text, mask) {
+    if (!mask) {
+      container.textContent = text;
+      return;
+    }
+    let i = 0;
+    while (i < text.length) {
+      const isMatch = !!mask[i];
+      let j = i + 1;
+      while (j < text.length && !!mask[j] === isMatch) j++;
+      const chunk = text.slice(i, j);
+      if (isMatch) {
+        const mark = document.createElement('mark');
+        mark.className = 'cs-match';
+        mark.textContent = chunk;
+        container.appendChild(mark);
+      } else {
+        container.appendChild(document.createTextNode(chunk));
+      }
+      i = j;
+    }
+  }
+
   const menuEl = document.createElement('div');
   menuEl.className = 'cs-menu';
   menuEl.setAttribute('role', 'listbox');
+
+  const searchWrapEl = document.createElement('div');
+  searchWrapEl.className = 'cs-search-wrap hidden';
+
+  const searchBoxEl = document.createElement('div');
+  searchBoxEl.className = 'cs-search-box';
+
+  const searchIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  searchIcon.setAttribute('class', 'cs-search-icon');
+  searchIcon.setAttribute('viewBox', '0 0 24 24');
+  searchIcon.setAttribute('fill', 'none');
+  searchIcon.setAttribute('stroke', 'currentColor');
+  searchIcon.setAttribute('stroke-width', '2.2');
+  searchIcon.setAttribute('stroke-linecap', 'round');
+  searchIcon.setAttribute('stroke-linejoin', 'round');
+  searchIcon.setAttribute('width', '13');
+  searchIcon.setAttribute('height', '13');
+  const searchCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  searchCircle.setAttribute('cx', '11');
+  searchCircle.setAttribute('cy', '11');
+  searchCircle.setAttribute('r', '7');
+  const searchLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  searchLine.setAttribute('x1', '21');
+  searchLine.setAttribute('y1', '21');
+  searchLine.setAttribute('x2', '16.65');
+  searchLine.setAttribute('y2', '16.65');
+  searchIcon.appendChild(searchCircle);
+  searchIcon.appendChild(searchLine);
+
+  const searchInput = document.createElement('input');
+  searchInput.type = 'text';
+  searchInput.className = 'cs-search-input';
+  searchInput.autocomplete = 'off';
+  searchInput.spellcheck = false;
+  searchInput.tabIndex = -1;
+
+  const searchClearBtn = document.createElement('button');
+  searchClearBtn.type = 'button';
+  searchClearBtn.className = 'cs-search-clear hidden';
+  searchClearBtn.tabIndex = -1;
+  searchClearBtn.setAttribute('aria-label', 'Clear');
+  const clearSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  clearSvg.setAttribute('viewBox', '0 0 24 24');
+  clearSvg.setAttribute('fill', 'none');
+  clearSvg.setAttribute('stroke', 'currentColor');
+  clearSvg.setAttribute('stroke-width', '2.4');
+  clearSvg.setAttribute('stroke-linecap', 'round');
+  clearSvg.setAttribute('stroke-linejoin', 'round');
+  clearSvg.setAttribute('width', '11');
+  clearSvg.setAttribute('height', '11');
+  const clearL1 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  clearL1.setAttribute('x1', '18');
+  clearL1.setAttribute('y1', '6');
+  clearL1.setAttribute('x2', '6');
+  clearL1.setAttribute('y2', '18');
+  const clearL2 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  clearL2.setAttribute('x1', '6');
+  clearL2.setAttribute('y1', '6');
+  clearL2.setAttribute('x2', '18');
+  clearL2.setAttribute('y2', '18');
+  clearSvg.appendChild(clearL1);
+  clearSvg.appendChild(clearL2);
+  searchClearBtn.appendChild(clearSvg);
+
+  searchBoxEl.appendChild(searchIcon);
+  searchBoxEl.appendChild(searchInput);
+  searchBoxEl.appendChild(searchClearBtn);
+  searchWrapEl.appendChild(searchBoxEl);
+
   const menuListEl = document.createElement('div');
   menuListEl.className = 'cs-menu-list';
+  menuEl.appendChild(searchWrapEl);
   menuEl.appendChild(menuListEl);
   document.body.appendChild(menuEl);
 
   let activeCtx = null;
   let focusedIdx = -1;
   let optionBtns = [];
+  let menuOpenUp = false;
 
   function setFocusedOption(idx, scrollIntoView = true) {
     if (!optionBtns.length) return;
@@ -2746,6 +2888,10 @@ function initCustomSelects() {
     prev.trigger.setAttribute('aria-expanded', 'false');
     if (prev.sfGroup) prev.sfGroup.classList.remove('is-open');
     menuEl.classList.remove('is-visible');
+    searchInput.tabIndex = -1;
+    if (document.activeElement === searchInput) {
+      searchInput.blur();
+    }
     focusedIdx = -1;
     if (restoreFocus && !prev.trigger.disabled) {
       prev.trigger.focus();
@@ -2765,14 +2911,19 @@ function initCustomSelects() {
     }
   }
 
-  function renderMenuOptions(ctx) {
+  function renderMenuOptions(ctx, query = '') {
     menuListEl.innerHTML = '';
     optionBtns = [];
     const opts = Array.from(ctx.select.options);
     const isFontSelect = ctx.select.id === 'overlayFontSelect';
-    let selectedIdx = ctx.select.selectedIndex;
+    const selectedIdx = ctx.select.selectedIndex;
+    const tokens = ctx.isSearchable ? parseSearchTokens(query) : [];
 
     opts.forEach((opt, idx) => {
+      const labelText = opt.textContent || '';
+      const match = matchOptionLabel(labelText, tokens);
+      if (!match.matched) return;
+
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'cs-option';
@@ -2787,11 +2938,27 @@ function initCustomSelects() {
       }
       if (opt.disabled) btn.disabled = true;
 
+      if (opt.dataset.dotColor) {
+        const dot = document.createElement('span');
+        dot.className = 'cs-option-dot';
+        dot.style.setProperty('--cs-dot-color', opt.dataset.dotColor);
+        dot.setAttribute('aria-hidden', 'true');
+        btn.appendChild(dot);
+      }
+
       const labelSpan = document.createElement('span');
       labelSpan.className = 'cs-option-label';
-      labelSpan.textContent = opt.textContent;
+      appendHighlightedLabel(labelSpan, labelText, match.mask);
       if (isFontSelect && opt.value) {
         labelSpan.style.fontFamily = opt.value;
+      }
+      btn.appendChild(labelSpan);
+
+      if (opt.dataset.meta) {
+        const metaSpan = document.createElement('span');
+        metaSpan.className = 'cs-option-meta';
+        metaSpan.textContent = opt.dataset.meta;
+        btn.appendChild(metaSpan);
       }
 
       const checkSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -2807,12 +2974,11 @@ function initCustomSelects() {
       const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
       poly.setAttribute('points', '20 6 9 17 4 12');
       checkSvg.appendChild(poly);
-
-      btn.appendChild(labelSpan);
       btn.appendChild(checkSvg);
 
       btn.addEventListener('mouseenter', () => {
-        if (!btn.disabled) setFocusedOption(idx, false);
+        const visIdx = optionBtns.indexOf(btn);
+        if (!btn.disabled && visIdx >= 0) setFocusedOption(visIdx, false);
       });
       btn.addEventListener('mousedown', (e) => {
         e.preventDefault(); // Keep focus flow clean
@@ -2824,30 +2990,74 @@ function initCustomSelects() {
 
       menuListEl.appendChild(btn);
       optionBtns.push(btn);
+
+      if (!tokens.length && opt.dataset.dividerAfter === '1' && idx < opts.length - 1) {
+        const div = document.createElement('div');
+        div.className = 'cs-divider';
+        div.setAttribute('aria-hidden', 'true');
+        menuListEl.appendChild(div);
+      }
     });
 
-    focusedIdx = selectedIdx >= 0 ? selectedIdx : findNextEnabledIndex(-1, 1);
+    if (!optionBtns.length) {
+      focusedIdx = -1;
+      const emptyEl = document.createElement('div');
+      emptyEl.className = 'cs-empty';
+      const emptyText = getI18nText(ctx.searchEmptyKey, 'Sonuç bulunamadı');
+      emptyEl.textContent = emptyText;
+      menuListEl.appendChild(emptyEl);
+      return;
+    }
+
+    if (tokens.length > 0) {
+      const first = findNextEnabledIndex(-1, 1);
+      if (first >= 0) {
+        setFocusedOption(first, false);
+      } else {
+        focusedIdx = -1;
+      }
+    } else {
+      const selVisIdx = optionBtns.findIndex(b => Number(b.dataset.index) === selectedIdx);
+      focusedIdx = selVisIdx >= 0 ? selVisIdx : findNextEnabledIndex(-1, 1);
+    }
   }
 
-  function positionMenu(ctx) {
+  function positionMenu(ctx, { preserveGeometry = false } = {}) {
     const anchor = ctx.sfGroup || ctx.trigger;
     const rect = anchor.getBoundingClientRect();
-    const minW = ctx.isCompact ? Math.max(rect.width, 168) : rect.width;
+
+    if (preserveGeometry) {
+      if (menuOpenUp) {
+        const finalH = menuEl.offsetHeight;
+        const top = Math.max(8, Math.min(rect.top - finalH - 6, window.innerHeight - finalH - 8));
+        menuEl.style.top = `${Math.round(top)}px`;
+      }
+      return;
+    }
+
+    const minW = ctx.isSearchable
+      ? Math.max(rect.width, 236)
+      : (ctx.isCompact ? Math.max(rect.width, 168) : rect.width);
+    const maxListH = ctx.isSearchable ? 280 : 240;
 
     menuEl.style.minWidth = `${Math.round(minW)}px`;
     menuEl.style.maxWidth = `${Math.round(Math.min(window.innerWidth - 16, Math.max(minW, 340)))}px`;
     menuEl.style.width = ctx.isCompact ? 'max-content' : `${Math.round(rect.width)}px`;
-    menuListEl.style.maxHeight = '240px';
+    menuListEl.style.maxHeight = `${maxListH}px`;
 
+    const searchH = ctx.isSearchable ? (searchWrapEl.offsetHeight || 40) : 0;
     const naturalH = menuEl.offsetHeight || 180;
     const spaceBelow = window.innerHeight - rect.bottom - 10;
     const spaceAbove = rect.top - 10;
-    const openUp = spaceBelow < Math.min(naturalH, 180) && spaceAbove > spaceBelow;
-    const availH = Math.max(96, Math.min(240, (openUp ? spaceAbove : spaceBelow) - 12));
+    const openUp = spaceBelow < Math.min(naturalH, 180 + searchH) && spaceAbove > spaceBelow;
+    const availH = Math.max(96, Math.min(maxListH, (openUp ? spaceAbove : spaceBelow) - 16 - searchH));
     menuListEl.style.maxHeight = `${Math.round(availH)}px`;
 
     const finalH = menuEl.offsetHeight;
     const finalW = menuEl.offsetWidth;
+    if (ctx.isSearchable) {
+      menuEl.style.width = `${Math.round(finalW)}px`;
+    }
     let top = openUp ? (rect.top - finalH - 6) : (rect.bottom + 6);
     top = Math.max(8, Math.min(top, window.innerHeight - finalH - 8));
     let left = rect.left;
@@ -2856,13 +3066,14 @@ function initCustomSelects() {
     }
     left = Math.max(8, left);
 
+    menuOpenUp = openUp;
     menuEl.classList.toggle('open-up', openUp);
     menuEl.style.top = `${Math.round(top)}px`;
     menuEl.style.left = `${Math.round(left)}px`;
   }
 
-  function openMenu(ctx) {
-    if (activeCtx === ctx) {
+  function openMenu(ctx, initialQuery = '') {
+    if (activeCtx === ctx && !initialQuery) {
       closeMenu({ restoreFocus: true });
       return;
     }
@@ -2873,34 +3084,117 @@ function initCustomSelects() {
     if (tt) tt.classList.remove('visible');
 
     let accentColor = 'var(--accent)';
-    if (ctx.isCompact || ctx.select.closest('.game-detail')) {
+    if (ctx.select.closest('.stats-page')) {
+      const computedStats = getComputedStyle(ctx.trigger).getPropertyValue('--stats-accent').trim();
+      if (computedStats) accentColor = computedStats;
+    } else if (ctx.isCompact || ctx.select.closest('.game-detail')) {
       const computed = getComputedStyle(ctx.trigger).getPropertyValue('--game-color').trim();
       if (computed) accentColor = computed;
     }
     menuEl.style.setProperty('--cs-accent', accentColor);
     menuEl.classList.toggle('is-compact', ctx.isCompact);
+    menuEl.classList.toggle('is-searchable', ctx.isSearchable);
+    searchWrapEl.classList.toggle('hidden', !ctx.isSearchable);
 
-    renderMenuOptions(ctx);
+    if (ctx.isSearchable) {
+      searchInput.placeholder = getI18nText(ctx.searchPlaceholderKey, 'Ara...');
+      searchInput.value = initialQuery;
+      searchInput.tabIndex = 0;
+      searchClearBtn.classList.toggle('hidden', !initialQuery);
+    } else {
+      searchInput.value = '';
+      searchInput.tabIndex = -1;
+      searchClearBtn.classList.add('hidden');
+    }
+
+    // Measure & lock width using full option set first so typing never causes horizontal jitter
+    renderMenuOptions(ctx, '');
     positionMenu(ctx);
+    if (ctx.isSearchable && initialQuery) {
+      renderMenuOptions(ctx, initialQuery);
+      positionMenu(ctx, { preserveGeometry: true });
+    }
+    menuListEl.scrollTop = 0;
 
     activeCtx = ctx;
     ctx.trigger.classList.add('is-open');
     ctx.trigger.setAttribute('aria-expanded', 'true');
     if (ctx.sfGroup) ctx.sfGroup.classList.add('is-open');
 
+    if (ctx.isSearchable) {
+      searchInput.focus({ preventScroll: true });
+      if (initialQuery) {
+        const len = searchInput.value.length;
+        searchInput.setSelectionRange(len, len);
+      }
+    }
+
     requestAnimationFrame(() => {
       if (activeCtx !== ctx) return;
       menuEl.classList.add('is-visible');
-      const selBtn = optionBtns[ctx.select.selectedIndex];
-      if (selBtn) selBtn.scrollIntoView({ block: 'nearest' });
+      if (ctx.isSearchable) {
+        searchInput.focus({ preventScroll: true });
+        if (initialQuery) {
+          const len = searchInput.value.length;
+          searchInput.setSelectionRange(len, len);
+        }
+      }
+      if (!initialQuery) {
+        const selBtn = optionBtns.find(b => b.classList.contains('is-selected'));
+        if (selBtn) selBtn.scrollIntoView({ block: 'nearest' });
+      }
     });
   }
+
+  searchInput.addEventListener('input', () => {
+    if (!activeCtx || !activeCtx.isSearchable) return;
+    searchClearBtn.classList.toggle('hidden', !searchInput.value);
+    renderMenuOptions(activeCtx, searchInput.value);
+    menuListEl.scrollTop = 0;
+    positionMenu(activeCtx, { preserveGeometry: true });
+  });
+
+  searchInput.addEventListener('keydown', (e) => {
+    if (!activeCtx || !activeCtx.isSearchable) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      const next = findNextEnabledIndex(focusedIdx, 1);
+      if (next >= 0) setFocusedOption(next);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      const prev = findNextEnabledIndex(focusedIdx, -1);
+      if (prev >= 0) setFocusedOption(prev);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (focusedIdx >= 0 && optionBtns[focusedIdx]) {
+        selectOptionByIndex(activeCtx, Number(optionBtns[focusedIdx].dataset.index));
+      }
+    } else if (e.key === 'Tab') {
+      closeMenu();
+    }
+  });
+
+  searchClearBtn.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+  });
+
+  searchClearBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!activeCtx || !activeCtx.isSearchable) return;
+    searchInput.value = '';
+    searchClearBtn.classList.add('hidden');
+    renderMenuOptions(activeCtx, '');
+    menuListEl.scrollTop = 0;
+    positionMenu(activeCtx, { preserveGeometry: true });
+    searchInput.focus({ preventScroll: true });
+  });
 
   function enhanceSelect(select) {
     if (!select || select.dataset.csEnhanced === '1') return;
     select.dataset.csEnhanced = '1';
 
     const isCompact = select.classList.contains('sf-select');
+    const isSearchable = select.dataset.searchable === 'true';
     const sfGroup = isCompact ? select.closest('.sf-group') : null;
 
     const trigger = document.createElement('button');
@@ -2911,7 +3205,7 @@ function initCustomSelects() {
     trigger.setAttribute('aria-expanded', 'false');
 
     if (isCompact) {
-      trigger.style.setProperty('--cs-accent', 'var(--game-color, var(--accent))');
+      trigger.style.setProperty('--cs-accent', select.closest('.stats-page') ? 'var(--stats-accent, var(--accent))' : 'var(--game-color, var(--accent))');
     }
     if (select.hasAttribute('data-tooltip-key')) {
       trigger.setAttribute('data-tooltip-key', select.getAttribute('data-tooltip-key'));
@@ -2949,6 +3243,9 @@ function initCustomSelects() {
       trigger,
       sfGroup,
       isCompact,
+      isSearchable,
+      searchPlaceholderKey: select.dataset.searchPlaceholderKey || '',
+      searchEmptyKey: select.dataset.searchEmptyKey || '',
       sync() {
         const opt = select.options[select.selectedIndex] || select.options[0];
         labelEl.textContent = opt ? opt.textContent : '';
@@ -2957,8 +3254,9 @@ function initCustomSelects() {
         }
         trigger.disabled = !!select.disabled;
         if (activeCtx === ctx) {
-          renderMenuOptions(ctx);
-          positionMenu(ctx);
+          const q = ctx.isSearchable ? searchInput.value : '';
+          renderMenuOptions(ctx, q);
+          positionMenu(ctx, { preserveGeometry: ctx.isSearchable });
         }
       }
     };
@@ -3038,8 +3336,8 @@ function initCustomSelects() {
         if (last >= 0) setFocusedOption(last);
       } else if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        if (activeCtx === ctx && focusedIdx >= 0) {
-          selectOptionByIndex(ctx, focusedIdx);
+        if (activeCtx === ctx && focusedIdx >= 0 && optionBtns[focusedIdx]) {
+          selectOptionByIndex(ctx, Number(optionBtns[focusedIdx].dataset.index));
         } else {
           openMenu(ctx);
         }
@@ -3049,6 +3347,9 @@ function initCustomSelects() {
         closeMenu({ restoreFocus: true });
       } else if (e.key === 'Tab' && activeCtx === ctx) {
         closeMenu();
+      } else if (ctx.isSearchable && activeCtx !== ctx && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && e.key !== ' ') {
+        e.preventDefault();
+        openMenu(ctx, e.key);
       }
     });
 
