@@ -800,6 +800,7 @@
       if (!item.clickable) return;
       selectedGameFilter = (selectedGameFilter === item.id) ? 'all' : item.id;
       renderStatsDashboard();
+      recordStatsHistory();
     };
 
     // Bind slice interactions
@@ -2924,19 +2925,29 @@
         if (!gid) return;
         selectedGameFilter = gid;
         renderStatsDashboard();
+        recordStatsHistory();
       });
     });
     bodyEl.querySelectorAll('[data-open-game]').forEach(el => {
       el.addEventListener('click', () => {
         const gid = el.dataset.openGame;
         if (!gid || typeof selectGame !== 'function') return;
-        closeKpiDetailView(false);
+        closeKpiDetailView(false, { silent: true });
         selectGame(gid);
       });
     });
   }
 
-  function openKpiDetailView(type) {
+  function recordStatsHistory() {
+    if (!statsOpen || !window.appNavHistory) return;
+    window.appNavHistory.push({
+      type: 'stats',
+      gameFilter: selectedGameFilter,
+      kpiDetail: kpiDetailOpen ? kpiDetailType : null
+    });
+  }
+
+  function openKpiDetailView(type, opts = {}) {
     if (!lastFilteredSessions.length) return;
     hideChartTooltip();
     closeRangePopover();
@@ -2959,9 +2970,10 @@
 
     const mainEl = $('mainContent');
     if (mainEl) mainEl.scrollTop = 0;
+    if (!opts.silent) recordStatsHistory();
   }
 
-  function closeKpiDetailView(animate = true) {
+  function closeKpiDetailView(animate = true, opts = {}) {
     if (!kpiDetailOpen) return;
     kpiDetailOpen = false;
     hideChartTooltip();
@@ -2981,6 +2993,7 @@
     }
     const mainEl = $('mainContent');
     if (mainEl && animate) mainEl.scrollTop = 0;
+    if (!opts.silent) recordStatsHistory();
   }
 
   // ── Main Render Function ──
@@ -3066,7 +3079,7 @@
   }
 
   // ── Navigation Open / Close ──
-  function openStatsPage() {
+  function openStatsPage(opts = {}) {
     statsOpen = true;
     kpiDetailOpen = false;
     $('statsKpiDetailView')?.classList.add('hidden');
@@ -3085,6 +3098,45 @@
     if (mainEl) mainEl.scrollTop = 0;
 
     renderStatsDashboard();
+    if (!opts.fromHistory) recordStatsHistory();
+  }
+
+  function navigateToStatsState(state = {}, opts = {}) {
+    const wasOpen = statsOpen;
+    const desiredGame = state.gameFilter && state.gameFilter !== 'all' && (games || []).some(g => g.id === state.gameFilter)
+      ? state.gameFilter
+      : 'all';
+    selectedGameFilter = desiredGame;
+    statsOpen = true;
+
+    const validDetail = ['total-time', 'sessions', 'streak', 'marathon'].includes(state.kpiDetail)
+      ? state.kpiDetail
+      : null;
+    kpiDetailOpen = Boolean(validDetail);
+    if (validDetail) kpiDetailType = validDetail;
+
+    closeRangePopover();
+    closeQuickMoreMenu();
+    hideChartTooltip();
+
+    $('welcomeScreen')?.classList.add('hidden');
+    $('gamePage')?.classList.add('hidden');
+    const statsPageEl = $('statsPage');
+    if (statsPageEl) {
+      statsPageEl.classList.remove('hidden');
+      if (!wasOpen) {
+        statsPageEl.classList.remove('stats-enter');
+        void statsPageEl.offsetWidth;
+        statsPageEl.classList.add('stats-enter');
+      }
+    }
+    $('statsNavBtn')?.classList.add('active');
+    document.querySelectorAll('#sidebarGames .sg-item.active').forEach(el => el.classList.remove('active'));
+    const mainEl = $('mainContent');
+    if (mainEl) mainEl.scrollTop = 0;
+
+    renderStatsDashboard();
+    if (!opts.fromHistory) recordStatsHistory();
   }
 
   // ── Time Range Popover Picker (Presets, Months, Custom Range) ──
@@ -4218,7 +4270,7 @@
   function closeStatsPage() {
     if (!statsOpen) return;
     statsOpen = false;
-    closeKpiDetailView(false);
+    closeKpiDetailView(false, { silent: true });
     closeRangePopover();
     closeQuickMoreMenu();
     hideChartTooltip();
@@ -4330,6 +4382,7 @@
     $('statsGameSelect')?.addEventListener('change', (e) => {
       selectedGameFilter = e.target.value;
       renderStatsDashboard();
+      recordStatsHistory();
     });
 
     const resetAllFilters = () => {
@@ -4340,17 +4393,20 @@
       closeRangePopover();
       closeQuickMoreMenu();
       renderStatsDashboard();
+      recordStatsHistory();
     };
     $('statsFilterResetBtn')?.addEventListener('click', resetAllFilters);
     $('statsEmptyResetBtn')?.addEventListener('click', resetAllFilters);
     $('statsDonutBackBtn')?.addEventListener('click', () => {
       selectedGameFilter = 'all';
       renderStatsDashboard();
+      recordStatsHistory();
     });
 
     $('statsBannerAllGamesBtn')?.addEventListener('click', () => {
       selectedGameFilter = 'all';
       renderStatsDashboard();
+      recordStatsHistory();
     });
 
     const openSelectedGamePage = () => {
@@ -4415,6 +4471,7 @@
           void viewEl.offsetWidth;
           viewEl.classList.add('skd-enter');
         }
+        recordStatsHistory();
       });
     });
 
@@ -4438,6 +4495,7 @@
 
   window.openStatsPage = openStatsPage;
   window.closeStatsPage = closeStatsPage;
+  window.navigateToStatsState = navigateToStatsState;
   window.isStatsPageOpen = () => statsOpen;
   window.refreshStatsPageIfOpen = () => {
     if (statsOpen) renderStatsDashboard();

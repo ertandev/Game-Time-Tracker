@@ -233,6 +233,10 @@ const TRANSLATIONS = {
     tt_min: "Pencereyi simge durumuna küçült",
     tt_max: "Pencereyi boyutlandır / tam ekran yap",
     tt_close: "Uygulamayı kapat",
+    tt_nav_back: "Geri (Alt+←)",
+    tt_nav_forward: "İleri (Alt+→)",
+    nav_back_to: "Geri: {target} (Alt+←)",
+    nav_forward_to: "İleri: {target} (Alt+→)",
     tt_add_game: "Takip etmek için kütüphaneye yeni oyun ekle",
     tt_sidebar_collapse: "Kenar çubuğunu daralt",
     tt_sidebar_expand: "Kenar çubuğunu genişlet",
@@ -858,6 +862,10 @@ const TRANSLATIONS = {
     tt_min: "Minimize window",
     tt_max: "Maximize or restore window size",
     tt_close: "Close application",
+    tt_nav_back: "Back (Alt+←)",
+    tt_nav_forward: "Forward (Alt+→)",
+    nav_back_to: "Back: {target} (Alt+←)",
+    nav_forward_to: "Forward: {target} (Alt+→)",
     tt_add_game: "Add a new game to library for tracking",
     tt_sidebar_collapse: "Collapse sidebar",
     tt_sidebar_expand: "Expand sidebar",
@@ -1302,6 +1310,9 @@ function applyLanguage() {
   }
   if (typeof window !== 'undefined' && typeof window.refreshStatsPageIfOpen === 'function') {
     window.refreshStatsPageIfOpen();
+  }
+  if (typeof window !== 'undefined' && typeof window.appNavHistory?.refreshUI === 'function') {
+    window.appNavHistory.refreshUI();
   }
 }
 

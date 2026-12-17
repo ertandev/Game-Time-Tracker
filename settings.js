@@ -1358,6 +1358,7 @@ $('deleteAllDataBtn').addEventListener('click', () => {
     $('gamePage').classList.add('hidden');
     $('welcomeScreen').classList.remove('hidden');
     renderSidebar();
+    window.appNavHistory?.clear();
     $('settingsOverlay').classList.remove('open');
     showUndoToast(TRANSLATIONS[settings.lang || 'tr']?.toast_all_data_deleted || '🗑 All games and session history deleted', undoSnap);
   });
@@ -1920,6 +1921,7 @@ async function applyParsedBackup(info) {
     } else {
       renderSidebar();
     }
+    window.appNavHistory?.prune();
   }
   if (settingsModified) {
     await saveSettings();

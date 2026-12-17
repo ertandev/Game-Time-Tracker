@@ -408,8 +408,8 @@ function applyColorValueToUI(gameId, color) {
     document.documentElement.style.setProperty('--game-color-contrast', contrast);
     const av = $('gameAvatar');
     if (av) {
-      av.style.background = color;
-      av.style.boxShadow = `0 0 16px color-mix(in srgb, ${color} 45%, transparent)`;
+      av.style.background = '';
+      av.style.boxShadow = '';
     }
   }
 }
@@ -1190,7 +1190,7 @@ function notifyOverlayTargetChanged() {
   if (typeof window.refreshOverlayPreviewGame === 'function') window.refreshOverlayPreviewGame();
 }
 
-function selectGame(id) {
+function selectGame(id, options = {}) {
   const prevId = selectedId;
   const pageEl = $('gamePage');
   const wasHidden = !pageEl || pageEl.classList.contains('hidden');
@@ -1228,6 +1228,15 @@ function selectGame(id) {
   if (typeof clearInact === 'function') clearInact();
   renderStats(); renderSessionList(); renderDlcSection(); renderHltbSection();
   renderSidebar();
+  if (options.fromHistory) {
+    const escapedId = (typeof CSS !== 'undefined' && CSS.escape) ? CSS.escape(id) : id;
+    const activeSidebarItem = document.querySelector(`.sg-item[data-gid="${escapedId}"]`);
+    if (activeSidebarItem) {
+      activeSidebarItem.scrollIntoView({ block: 'nearest' });
+    }
+  } else if (window.appNavHistory) {
+    window.appNavHistory.push({ type: 'game', gameId: id });
+  }
   if (isSwitchingGame) {
     const mainEl = $('mainContent');
     if (mainEl) mainEl.scrollTop = 0;
@@ -1240,19 +1249,71 @@ function renderGameHeader() {
   const g = gameById(selectedId); if(!g) return;
   const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
   const av = $('gameAvatar');
-  av.textContent = '';
+  const bg = $('gameHeaderBg');
   const iconUrl = getGameIconUrl(g);
+  const isCoverPoster = Boolean(
+    (g.isCustomIcon && g.icon) ||
+    (g.hltbData && g.hltbData.image)
+  );
+
+  av.textContent = '';
+  av.classList.remove('is-cover', 'is-exe-icon', 'is-fallback');
+  av.style.background = '';
+  av.style.boxShadow = '';
+
+  const showFallback = () => {
+    av.textContent = '';
+    av.classList.remove('is-cover', 'is-exe-icon');
+    av.classList.add('is-fallback');
+    const span = document.createElement('span');
+    span.className = 'game-avatar-initials';
+    span.textContent = initials(g.name);
+    av.appendChild(span);
+    if (bg) {
+      bg.innerHTML = '';
+      bg.classList.remove('has-cover-art');
+      delete bg.dataset.coverUrl;
+    }
+  };
+
   if (iconUrl) {
+    av.classList.add(isCoverPoster ? 'is-cover' : 'is-exe-icon');
     const img = document.createElement('img');
     img.src = iconUrl;
-    img.className = 'game-avatar-img cover-fit';
+    img.className = isCoverPoster ? 'game-avatar-img cover-fit' : 'game-avatar-img';
     img.alt = g.name;
+    img.decoding = 'async';
+    attachImageWithRetry(img, showFallback);
     av.appendChild(img);
+
+    if (bg) {
+      if (isCoverPoster) {
+        if (bg.dataset.coverUrl !== iconUrl) {
+          bg.dataset.coverUrl = iconUrl;
+          bg.innerHTML = '';
+          const bgImg = document.createElement('img');
+          bgImg.className = 'game-header-bg-img';
+          bgImg.src = iconUrl;
+          bgImg.alt = '';
+          bgImg.decoding = 'async';
+          bgImg.onerror = () => {
+            bgImg.remove();
+            bg.classList.remove('has-cover-art');
+            delete bg.dataset.coverUrl;
+          };
+          bg.appendChild(bgImg);
+        }
+        bg.classList.add('has-cover-art');
+      } else {
+        bg.innerHTML = '';
+        bg.classList.remove('has-cover-art');
+        delete bg.dataset.coverUrl;
+      }
+    }
   } else {
-    av.textContent = initials(g.name);
+    showFallback();
   }
-  av.style.background = g.color;
-  av.style.boxShadow  = `0 0 16px color-mix(in srgb, ${g.color} 45%, transparent)`;
+
   document.documentElement.style.setProperty('--game-color', g.color);
   document.documentElement.style.setProperty('--game-color-contrast', getContrastTextColor(g.color));
   $('gameNameTitle').textContent = g.name;
@@ -3501,6 +3562,7 @@ async function handleDeleteGame(g) {
       $('welcomeScreen').classList.remove('hidden');
     }
     renderSidebar();
+    window.appNavHistory?.prune();
     notifyOverlayTargetChanged();
     showUndoToast(dict.toast_game_deleted, undoSnap, wasSelected ? { reselectId: g.id } : {});
   });

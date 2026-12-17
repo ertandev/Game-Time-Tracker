@@ -156,6 +156,7 @@ $('deleteGameBtn').addEventListener('click',()=>{
     $('gamePage').classList.add('hidden');
     $('welcomeScreen').classList.remove('hidden');
     renderSidebar();
+    window.appNavHistory?.prune();
     if (typeof syncOverlayStatus === 'function') syncOverlayStatus();
     if (typeof window.refreshOverlayPreviewGame === 'function') window.refreshOverlayPreviewGame();
     showUndoToast(dict.toast_game_deleted, undoSnap, { reselectId: deletedId });
@@ -3384,6 +3385,272 @@ function initCustomSelects() {
 
   window.addEventListener('resize', () => closeMenu());
   window.addEventListener('blur', () => closeMenu());
+  window.closeCustomSelectMenu = () => closeMenu();
+}
+
+// ─── Browser-Style Navigation History (Back / Forward) ───────────────────────
+function initNavHistory() {
+  if (window.__navHistoryInitialized) return;
+  window.__navHistoryInitialized = true;
+
+  const MAX_ENTRIES = 100;
+  let entries = [];
+  let index = -1;
+  let isRestoring = false;
+  let lastNavCmdTs = 0;
+
+  function normalizeEntry(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (raw.type === 'game' && raw.gameId !== undefined && raw.gameId !== null) {
+      return { type: 'game', gameId: String(raw.gameId) };
+    }
+    if (raw.type === 'stats') {
+      return {
+        type: 'stats',
+        gameFilter: raw.gameFilter ? String(raw.gameFilter) : 'all',
+        kpiDetail: raw.kpiDetail || null
+      };
+    }
+    return null;
+  }
+
+  function isSameEntry(a, b) {
+    if (!a || !b || a.type !== b.type) return false;
+    if (a.type === 'game') return a.gameId === b.gameId;
+    if (a.type === 'stats') return a.gameFilter === b.gameFilter && a.kpiDetail === b.kpiDetail;
+    return false;
+  }
+
+  function isValidEntry(entry) {
+    if (!entry) return false;
+    if (entry.type === 'game') {
+      return Boolean(typeof gameById === 'function' && gameById(entry.gameId));
+    }
+    if (entry.type === 'stats') return true;
+    return false;
+  }
+
+  function getEntryLabel(entry) {
+    if (!entry) return '';
+    const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+    if (entry.type === 'game') {
+      return (typeof gameById === 'function' && gameById(entry.gameId)?.name) || '';
+    }
+    if (entry.type === 'stats') {
+      const parts = [dict.stats_page_title || 'İstatistikler'];
+      if (entry.gameFilter && entry.gameFilter !== 'all') {
+        const g = typeof gameById === 'function' ? gameById(entry.gameFilter) : null;
+        if (g && g.name) parts.push(g.name);
+      }
+      if (entry.kpiDetail) {
+        const kpiLabels = {
+          'total-time': dict.stats_kpi_total_time || 'Toplam Oyun Süresi',
+          'sessions': dict.stats_kpi_sessions || 'Toplam Oturum',
+          'streak': dict.stats_kpi_streak || 'En Uzun Seri',
+          'marathon': dict.stats_kpi_marathon || 'En Uzun Maraton'
+        };
+        if (kpiLabels[entry.kpiDetail]) parts.push(kpiLabels[entry.kpiDetail]);
+      }
+      return parts.join(' • ');
+    }
+    return '';
+  }
+
+  function findTargetIndex(step) {
+    for (let i = index + step; i >= 0 && i < entries.length; i += step) {
+      if (isValidEntry(entries[i])) return i;
+    }
+    return -1;
+  }
+
+  function updateButtons() {
+    const backBtn = $('navBackBtn');
+    const fwdBtn = $('navForwardBtn');
+    const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+    const backIdx = findTargetIndex(-1);
+    const fwdIdx = findTargetIndex(1);
+
+    if (backBtn) {
+      backBtn.disabled = backIdx < 0;
+      if (backIdx >= 0) {
+        const targetLbl = getEntryLabel(entries[backIdx]);
+        backBtn.dataset.tooltip = targetLbl
+          ? (dict.nav_back_to || 'Geri: {target} (Alt+←)').replace('{target}', targetLbl)
+          : (dict.tt_nav_back || 'Geri (Alt+←)');
+      } else {
+        delete backBtn.dataset.tooltip;
+      }
+      if (typeof window.refreshActiveTooltip === 'function') {
+        window.refreshActiveTooltip(backBtn);
+      }
+    }
+
+    if (fwdBtn) {
+      fwdBtn.disabled = fwdIdx < 0;
+      if (fwdIdx >= 0) {
+        const targetLbl = getEntryLabel(entries[fwdIdx]);
+        fwdBtn.dataset.tooltip = targetLbl
+          ? (dict.nav_forward_to || 'İleri: {target} (Alt+→)').replace('{target}', targetLbl)
+          : (dict.tt_nav_forward || 'İleri (Alt+→)');
+      } else {
+        delete fwdBtn.dataset.tooltip;
+      }
+      if (typeof window.refreshActiveTooltip === 'function') {
+        window.refreshActiveTooltip(fwdBtn);
+      }
+    }
+  }
+
+  function restoreEntry(entry) {
+    isRestoring = true;
+    try {
+      if (typeof window.closeCustomSelectMenu === 'function') {
+        window.closeCustomSelectMenu();
+      }
+      if (entry.type === 'game') {
+        if (typeof selectGame === 'function') {
+          selectGame(entry.gameId, { fromHistory: true });
+        }
+      } else if (entry.type === 'stats') {
+        if (typeof window.navigateToStatsState === 'function') {
+          window.navigateToStatsState(
+            { gameFilter: entry.gameFilter, kpiDetail: entry.kpiDetail },
+            { fromHistory: true }
+          );
+        } else if (typeof window.openStatsPage === 'function') {
+          window.openStatsPage({ fromHistory: true });
+        }
+      }
+    } finally {
+      isRestoring = false;
+    }
+  }
+
+  function go(step) {
+    if (document.querySelector('.overlay.open')) return false;
+    if (window.isRecordingOverlayHotkey?.()) return false;
+    const targetIdx = findTargetIndex(step);
+    if (targetIdx < 0) return false;
+    index = targetIdx;
+    restoreEntry(entries[index]);
+    updateButtons();
+    return true;
+  }
+
+  const api = {
+    push(raw) {
+      if (isRestoring) return;
+      const entry = normalizeEntry(raw);
+      if (!entry || !isValidEntry(entry)) return;
+      if (index >= 0 && isSameEntry(entries[index], entry)) {
+        updateButtons();
+        return;
+      }
+      if (index < entries.length - 1) {
+        entries = entries.slice(0, index + 1);
+      }
+      entries.push(entry);
+      if (entries.length > MAX_ENTRIES) {
+        entries.shift();
+      }
+      index = entries.length - 1;
+      updateButtons();
+    },
+    back() {
+      return go(-1);
+    },
+    forward() {
+      return go(1);
+    },
+    canBack() {
+      return findTargetIndex(-1) >= 0;
+    },
+    canForward() {
+      return findTargetIndex(1) >= 0;
+    },
+    prune() {
+      const next = [];
+      let nextIdx = -1;
+      for (let i = 0; i < entries.length; i++) {
+        let e = entries[i];
+        if (!isValidEntry(e)) continue;
+        if (e.type === 'stats' && e.gameFilter !== 'all' && !(typeof gameById === 'function' && gameById(e.gameFilter))) {
+          e = { ...e, gameFilter: 'all' };
+        }
+        if (next.length && isSameEntry(next[next.length - 1], e)) {
+          if (i <= index) nextIdx = next.length - 1;
+          continue;
+        }
+        next.push(e);
+        if (i <= index) nextIdx = next.length - 1;
+      }
+      entries = next;
+      index = entries.length ? Math.max(0, Math.min(nextIdx, entries.length - 1)) : -1;
+      updateButtons();
+    },
+    clear() {
+      entries = [];
+      index = -1;
+      updateButtons();
+    },
+    refreshUI: updateButtons
+  };
+
+  window.appNavHistory = api;
+
+  $('navBackBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    api.back();
+  });
+  $('navForwardBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    api.forward();
+  });
+
+  // Keyboard shortcuts: Alt+Left / Alt+Right and dedicated BrowserBack / BrowserForward keys
+  document.addEventListener('keydown', (e) => {
+    if (document.querySelector('.overlay.open') || window.isRecordingOverlayHotkey?.()) return;
+    if (e.key === 'BrowserBack' || e.key === 'BrowserForward') {
+      if (Date.now() - lastNavCmdTs < 80) return;
+      e.preventDefault();
+      if (e.key === 'BrowserBack') api.back();
+      else api.forward();
+      return;
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      const t = e.target;
+      const isEditable = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+      if (isEditable) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        api.back();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        api.forward();
+      }
+    }
+  });
+
+  // Mouse side buttons (XButton1 / XButton2) via Electron app-command or browser mouseup fallback
+  if (isElectron && window.electronAPI?.onNavCommand) {
+    window.electronAPI.onNavCommand((dir) => {
+      lastNavCmdTs = Date.now();
+      if (dir === 'back') api.back();
+      else if (dir === 'forward') api.forward();
+    });
+  } else {
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 3) {
+        e.preventDefault();
+        api.back();
+      } else if (e.button === 4) {
+        e.preventDefault();
+        api.forward();
+      }
+    });
+  }
+
+  updateButtons();
 }
 
 // ─── Init ─────────────────────────────────────────────────────────────────────
@@ -3395,6 +3662,7 @@ async function init() {
   applySidebarState();
   initTooltip();
   initCustomSelects();
+  initNavHistory();
   if (typeof window.updateOverlayTitlebarBtn === 'function') {
     window.updateOverlayTitlebarBtn();
   }

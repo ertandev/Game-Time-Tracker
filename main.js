@@ -92,6 +92,14 @@ function createWindow() {
       mainWindow.focus();
     }
   });
+  mainWindow.on('app-command', (e, cmd) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (cmd === 'browser-backward') {
+      mainWindow.webContents.send('nav-command', 'back');
+    } else if (cmd === 'browser-forward') {
+      mainWindow.webContents.send('nav-command', 'forward');
+    }
+  });
   mainWindow.on('close', e => {
     if (closeToTray) {
       e.preventDefault();
