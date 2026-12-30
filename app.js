@@ -1068,6 +1068,7 @@ function openAddSessionModal() {
   }
   
   $('addSessionOverlay').classList.add('open');
+  if (typeof updateSessionTimelinePreview === 'function') updateSessionTimelinePreview();
   setTimeout(() => $('newSessionHours').focus(), 50);
 }
 
@@ -1155,6 +1156,7 @@ function openEditSessionModal(session) {
   }
   
   $('addSessionOverlay').classList.add('open');
+  if (typeof updateSessionTimelinePreview === 'function') updateSessionTimelinePreview();
   setTimeout(() => $('newSessionHours').focus(), 50);
 }
 
@@ -1251,6 +1253,42 @@ $('calNextMonth').addEventListener('click', (e) => {
   e.stopPropagation();
   currentCalendarDate.setMonth(currentCalendarDate.getMonth() + 1);
   renderCustomCalendar();
+});
+
+function updateSessionTimelinePreview() {
+  const startEl = $('sessionTimelineStart');
+  const endEl = $('sessionTimelineEnd');
+  if (!startEl || !endEl) return;
+  const timeVal = ($('newSessionTime')?.value || '').trim();
+  const h = Math.max(0, parseInt($('newSessionHours')?.value || '0', 10) || 0);
+  const m = Math.max(0, parseInt($('newSessionMinutes')?.value || '0', 10) || 0);
+  const s = Math.max(0, parseInt($('newSessionSeconds')?.value || '0', 10) || 0);
+  const mMatch = timeVal.match(/(\d{1,2}):(\d{2})(?:\s*(AM|PM))?/i);
+  if (!mMatch) {
+    startEl.textContent = '--:--';
+    endEl.textContent = '--:--';
+    return;
+  }
+  let sh = parseInt(mMatch[1], 10);
+  const sm = parseInt(mMatch[2], 10);
+  const ap = (mMatch[3] || '').toUpperCase();
+  if (ap === 'PM' && sh < 12) sh += 12;
+  if (ap === 'AM' && sh === 12) sh = 0;
+  const startTotalMin = sh * 60 + sm;
+  const durMin = h * 60 + m + Math.round(s / 60);
+  const endTotalMin = (startTotalMin + durMin) % 1440;
+  const fmt = (mins) => `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+  startEl.textContent = fmt(startTotalMin);
+  endEl.textContent = fmt(endTotalMin);
+}
+
+['newSessionHours', 'newSessionMinutes', 'newSessionSeconds', 'newSessionTime'].forEach((id) => {
+  $(id)?.addEventListener('input', updateSessionTimelinePreview);
+  $(id)?.addEventListener('change', updateSessionTimelinePreview);
+});
+$('customTimePicker')?.addEventListener('click', () => setTimeout(updateSessionTimelinePreview, 0));
+$('addSessionOverlay')?.addEventListener('click', (e) => {
+  if (e.target.closest('.stepper-btn')) setTimeout(updateSessionTimelinePreview, 0);
 });
 
 $('newSessionDate').addEventListener('click', (e) => {

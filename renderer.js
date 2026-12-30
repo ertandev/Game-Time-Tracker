@@ -1170,19 +1170,14 @@ function renderSidebar() {
   refreshSidebarHoverTooltip();
 }
 
-let gameSwitchAnimTO = null;
 
 function triggerGameSwitchAnimation(direction = 'down') {
   const page = $('gamePage');
   if (!page) return;
-  clearTimeout(gameSwitchAnimTO);
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   page.classList.remove('switch-enter-down', 'switch-enter-up');
   void page.offsetWidth; // force reflow so rapid clicks restart cleanly
   page.classList.add(direction === 'up' ? 'switch-enter-up' : 'switch-enter-down');
-  gameSwitchAnimTO = setTimeout(() => {
-    page.classList.remove('switch-enter-down', 'switch-enter-up');
-    gameSwitchAnimTO = null;
-  }, 960);
 }
 
 function notifyOverlayTargetChanged() {
@@ -1343,14 +1338,49 @@ function setSessionBadge(state, i18nKey, text) {
   sessionBadge.className = 'session-badge' + (state === 'running' ? ' is-running' : state === 'paused' ? ' is-paused' : '');
 }
 
+function updateTimerActiveTarget() {
+  const el = $('timerActiveTarget');
+  if (!el) return;
+  const g = gameById(selectedId);
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  if (!g) {
+    el.textContent = dict.dlc_main_game || 'Ana Oyun';
+    return;
+  }
+  const activeDlc = g.activeDlcId ? g.dlcs?.find(d => d.id === g.activeDlcId) : null;
+  el.textContent = activeDlc ? activeDlc.name : (dict.dlc_main_game || 'Ana Oyun');
+}
+
+function updateTimerSecondStrip(sec, isActive) {
+  const strip = $('timerSecondStrip');
+  if (!strip) return;
+  if (!strip.children.length) {
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < 60; i++) {
+      frag.appendChild(document.createElement('i'));
+    }
+    strip.appendChild(frag);
+  }
+  const marks = strip.children;
+  const cur = isActive ? (sec % 60) : 0;
+  for (let i = 0; i < marks.length; i++) {
+    marks[i].className = isActive
+      ? (i < cur ? 'past' : i === cur ? 'current' : '')
+      : (i === 0 ? 'current' : '');
+  }
+}
+
 function renderTimer() {
   const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  updateTimerActiveTarget();
   if(selectedId!==activeGameId||!activeState) {
     $('th').textContent=$('tm').textContent=$('ts').textContent='00';
     $('timerDisplay').className='timer-display';
     document.querySelectorAll('.blink').forEach(c=>c.classList.remove('on'));
     setSessionBadge('waiting', 'badge_waiting', dict.badge_waiting);
+    updateTimerSecondStrip(0, false);
     updateDlcTotals();
+    updateHltbComparison();
     return;
   }
   const {h,m,s}=msToHMS(activeState.runningMs);
@@ -1359,8 +1389,10 @@ function renderTimer() {
   $('timerDisplay').className='timer-display '+(st?'paused':'running');
   document.querySelectorAll('.blink').forEach(c=>c.classList.toggle('on',!st));
   setSessionBadge(st ? 'paused' : 'running', st ? 'badge_paused' : 'badge_running', st ? dict.badge_paused : dict.badge_running);
+  updateTimerSecondStrip(Math.floor((activeState.runningMs || 0) / 1000), true);
   if (typeof syncTrayStatus === 'function') syncTrayStatus();
   updateDlcTotals();
+  updateHltbComparison();
 }
 
 function renderStatusPill() {
@@ -1440,6 +1472,7 @@ function renderStats() {
   applyStatDurDisplay($('statBest'), best);
   $('statCount').textContent = count;
   updateDlcTotals();
+  updateHltbComparison();
   if (typeof syncOverlayStatus === 'function') syncOverlayStatus();
 }
 
@@ -1897,6 +1930,7 @@ function renderDlcSection() {
   el.dataset.gameId = String(g.id);
 
   const activeDlc = g.activeDlcId || null;
+  updateTimerActiveTarget();
 
   // 1. Main Game Target
   const mainItem = document.createElement('div');
@@ -2181,8 +2215,8 @@ async function renderRatings(g) {
       percent = isUserScoreForColor ? scoreForColor * 10 : scoreForColor;
     }
     
-    item.style.borderColor = percent >= 75 ? 'rgba(0, 200, 100, 0.4)' : percent >= 50 ? 'rgba(255, 170, 0, 0.4)' : 'rgba(255, 50, 50, 0.4)';
-    valEl.style.color = percent >= 75 ? '#00ff7f' : percent >= 50 ? '#ffaa00' : '#ff5555';
+    item.style.borderColor = '';
+    valEl.style.color = '';
   };
 
   const updateIgnBadge = (item, valEl, score) => {
@@ -2192,8 +2226,8 @@ async function renderRatings(g) {
     }
     item.style.display = 'flex';
     valEl.textContent = score;
-    item.style.borderColor = score >= 75 ? 'rgba(0, 200, 100, 0.4)' : score >= 50 ? 'rgba(255, 170, 0, 0.4)' : 'rgba(255, 50, 50, 0.4)';
-    valEl.style.color = score >= 75 ? '#00ff7f' : score >= 50 ? '#ffaa00' : '#ff5555';
+    item.style.borderColor = '';
+    valEl.style.color = '';
   };
 
   const updateOpencriticBadge = (item, valEl, score, percent) => {
@@ -2207,8 +2241,8 @@ async function renderRatings(g) {
       text += ` / ${percent}%`;
     }
     valEl.textContent = text;
-    item.style.borderColor = score >= 75 ? 'rgba(0, 200, 100, 0.4)' : score >= 50 ? 'rgba(255, 170, 0, 0.4)' : 'rgba(255, 50, 50, 0.4)';
-    valEl.style.color = score >= 75 ? '#00ff7f' : score >= 50 ? '#ffaa00' : '#ff5555';
+    item.style.borderColor = '';
+    valEl.style.color = '';
   };
 
   mItem.onclick = () => {
@@ -2269,17 +2303,109 @@ async function renderRatings(g) {
   }
 }
 
+let activeHltbGoal = 'main';
+
+function formatHltbSecondsCompact(seconds, dict) {
+  if (!seconds || seconds <= 0) return '--';
+  const totalMins = Math.round(seconds / 60);
+  const hours = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
+  if (hours > 0 && mins > 0) return `${hours}${dict.dur_hour} ${mins}${dict.dur_min}`;
+  if (hours > 0) return `${hours}${dict.dur_hour}`;
+  return `${Math.max(1, mins)}${dict.dur_min}`;
+}
+
+function updateHltbComparison() {
+  const g = gameById(selectedId);
+  if (!g) return;
+  const activeDlc = g.activeDlcId ? g.dlcs?.find(d => d.id === g.activeDlcId) : null;
+  const currentHltb = activeDlc ? activeDlc.hltbData : g.hltbData;
+  const container = $('hltbTimesContainer');
+  const pctEl = $('hltbPct');
+  const remEl = $('hltbRemaining');
+  if (!currentHltb || !container) return;
+
+  const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  const locale = (settings.lang || 'tr') === 'tr' ? 'tr-TR' : 'en-US';
+  const playedSec = Math.floor(filteredTotalMs(g, activeDlc ? activeDlc.id : null) / 1000);
+
+  const goals = [
+    { key: 'main', seconds: Number(currentHltb.main) || 0, trackId: 'hltbMainTrack', fillId: 'hltbMainFill' },
+    { key: 'plus', seconds: Number(currentHltb.plus) || 0, trackId: 'hltbPlusTrack', fillId: 'hltbPlusFill' },
+    { key: 'completionist', seconds: Number(currentHltb.completionist) || 0, trackId: 'hltb100Track', fillId: 'hltb100Fill' }
+  ];
+
+  const maxGoalSec = Math.max(...goals.map(x => x.seconds), 0);
+  let selectedGoal = goals.find(x => x.key === activeHltbGoal && x.seconds > 0) || goals.find(x => x.seconds > 0) || goals[0];
+  activeHltbGoal = selectedGoal.key;
+
+  goals.forEach(goal => {
+    const btn = container.querySelector(`.hltb-time-card[data-hltb-goal="${goal.key}"]`);
+    const track = $(goal.trackId);
+    const fill = $(goal.fillId);
+    const isPressed = goal.key === activeHltbGoal;
+    if (btn) {
+      btn.setAttribute('aria-pressed', String(isPressed));
+      btn.disabled = goal.seconds <= 0;
+    }
+    if (track) {
+      const widthPct = maxGoalSec > 0 && goal.seconds > 0 ? Math.max(12, (goal.seconds / maxGoalSec) * 100) : 100;
+      track.style.setProperty('--track-width', `${widthPct.toFixed(2)}%`);
+    }
+    if (fill) {
+      const ratio = goal.seconds > 0 ? Math.min(100, (playedSec / goal.seconds) * 100) : 0;
+      fill.style.transform = `scaleX(${ratio / 100})`;
+    }
+  });
+
+  if (pctEl && remEl) {
+    if (selectedGoal.seconds > 0) {
+      const pctVal = (playedSec / selectedGoal.seconds) * 100;
+      const pctStr = pctVal.toLocaleString(locale, { maximumFractionDigits: 1 });
+      pctEl.textContent = (settings.lang || 'tr') === 'tr' ? `%${pctStr}` : `${pctStr}%`;
+      if (playedSec < selectedGoal.seconds) {
+        const leftText = formatHltbSecondsCompact(selectedGoal.seconds - playedSec, dict);
+        remEl.textContent = `${leftText} ${dict.hltb_remaining || 'kaldı'}`;
+      } else if (playedSec === selectedGoal.seconds) {
+        remEl.textContent = dict.hltb_goal_reached || 'Hedefe ulaşıldı';
+      } else {
+        const overText = formatHltbSecondsCompact(playedSec - selectedGoal.seconds, dict);
+        remEl.textContent = `${overText} ${dict.hltb_exceeded || 'aşıldı'}`;
+      }
+    } else {
+      pctEl.textContent = '--';
+      remEl.textContent = '';
+    }
+  }
+}
+
+function initHltbGoalSelector() {
+  const container = $('hltbTimesContainer');
+  if (!container || container._goalSelectorInit) return;
+  container._goalSelectorInit = true;
+  container.addEventListener('click', (e) => {
+    const btn = e.target.closest('.hltb-time-card[data-hltb-goal]');
+    if (!btn || btn.disabled) return;
+    activeHltbGoal = btn.dataset.hltbGoal;
+    updateHltbComparison();
+  });
+}
+
 function renderHltbSection() {
   const g = gameById(selectedId); if(!g) return;
   const dict = TRANSLATIONS[settings.lang || 'tr'] || TRANSLATIONS.tr;
+  const compareWrap = $('hltbCompare');
   const container = $('hltbTimesContainer');
   const emptyState = $('hltbEmptyState');
   const unlinkBtn = $('hltbUnlinkBtn');
+  const linkRule = $('hltbLinkRule');
   const titleEl = $('hltbGameTitle');
   const nameEl = $('hltbGameTitleName');
   const imgEl = $('hltbGameImage');
   const headerTitleEl = $('hltbHeaderTitle');
   const labelEl = titleEl ? titleEl.querySelector('.hltb-matched-label') : null;
+
+  initHltbGoalSelector();
 
   const activeDlc = g.activeDlcId ? g.dlcs?.find(d => d.id === g.activeDlcId) : null;
   const currentHltb = activeDlc ? activeDlc.hltbData : g.hltbData;
@@ -2354,9 +2480,11 @@ function renderHltbSection() {
   }
 
   if (currentHltb) {
+    if (compareWrap) compareWrap.style.display = 'grid';
     container.style.display = 'grid';
     emptyState.style.display = 'none';
     unlinkBtn.style.display = 'inline-flex';
+    if (linkRule) linkRule.style.display = 'inline-block';
 
     const hltbUrl = currentHltb.id ? 'https://howlongtobeat.com/game/' + currentHltb.id : 'https://howlongtobeat.com';
     const openHltb = () => {
@@ -2389,6 +2517,7 @@ function renderHltbSection() {
         labelEl.textContent = activeDlc 
           ? (dict.hltb_dlc_matched_label || (settings.lang === 'tr' ? 'DLC Eşleşmesi' : 'DLC Match'))
           : (dict.hltb_matched_label || (settings.lang === 'tr' ? 'HowLongToBeat Eşleşmesi' : 'HowLongToBeat Match'));
+        labelEl.classList.toggle('is-dlc', Boolean(activeDlc));
       }
       if (nameEl) nameEl.textContent = currentHltb.name || (activeDlc ? activeDlc.name : g.name) || '';
       
@@ -2421,32 +2550,22 @@ function renderHltbSection() {
       }
     }
     $('hltbLinkBtn').innerHTML = `
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
         <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
       </svg>
       <span data-i18n="hltb_update">${dict.hltb_update || (settings.lang === 'tr' ? 'Güncelle' : 'Update')}</span>
     `;
 
-    const formatHltbSeconds = (seconds) => {
-      if (!seconds) return '--';
-      const hours = Math.floor(seconds / 3600);
-      const mins = Math.round((seconds % 3600) / 60);
-      if (hours > 0 && mins > 0) {
-        return `${hours}${dict.dur_hour} ${mins}${dict.dur_min}`;
-      } else if (hours > 0) {
-        return `${hours}${dict.dur_hour}`;
-      } else {
-        return `${mins}${dict.dur_min}`;
-      }
-    };
-
-    $('hltbMainTime').textContent = formatHltbSeconds(currentHltb.main);
-    $('hltbPlusTime').textContent = formatHltbSeconds(currentHltb.plus);
-    $('hltb100Time').textContent = formatHltbSeconds(currentHltb.completionist);
+    $('hltbMainTime').textContent = formatHltbSecondsCompact(currentHltb.main, dict);
+    $('hltbPlusTime').textContent = formatHltbSecondsCompact(currentHltb.plus, dict);
+    $('hltb100Time').textContent = formatHltbSecondsCompact(currentHltb.completionist, dict);
+    updateHltbComparison();
   } else {
+    if (compareWrap) compareWrap.style.display = 'none';
     container.style.display = 'none';
     emptyState.style.display = 'flex';
     unlinkBtn.style.display = 'none';
+    if (linkRule) linkRule.style.display = 'none';
     if (titleEl) titleEl.style.display = 'none';
     const ratingsContainer = $('hltbRatingsContainer');
     if (ratingsContainer) ratingsContainer.style.display = 'none';
@@ -3064,7 +3183,7 @@ function syncColorPickerUI(skipField = null) {
     thumb.style.background = hex;
   }
   const valEl = $('colorBrightnessVal');
-  if (valEl) {
+  if (valEl && !valEl.querySelector('input')) {
     valEl.textContent = `${Math.round(pickerHsv.v * 100)}%`;
   }
 
@@ -3269,6 +3388,55 @@ function bindColorPickerEvents() {
     };
     track.addEventListener('pointerup', stopBright);
     track.addEventListener('pointercancel', stopBright);
+  }
+
+  const brightValEl = $('colorBrightnessVal');
+  if (brightValEl) {
+    brightValEl.addEventListener('click', () => {
+      if (brightValEl.querySelector('input')) return;
+      const curPct = Math.round(pickerHsv.v * 100);
+      const oldText = brightValEl.textContent;
+      brightValEl.style.borderBottom = 'none';
+      brightValEl.textContent = '';
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.className = 'setting-num-input';
+      input.style.width = '54px';
+      input.min = 0;
+      input.max = 100;
+      input.value = curPct;
+      brightValEl.appendChild(input);
+      input.focus();
+      input.select();
+      const saveBright = () => {
+        input.removeEventListener('blur', saveBright);
+        let pct = parseInt(input.value, 10);
+        if (isNaN(pct)) pct = curPct;
+        pct = Math.max(0, Math.min(100, pct));
+        pickerHsv.v = pct / 100;
+        brightValEl.innerHTML = '';
+        brightValEl.textContent = `${pct}%`;
+        brightValEl.style.borderBottom = '';
+        syncColorPickerUI();
+      };
+      input.addEventListener('blur', saveBright);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') saveBright();
+        else if (e.key === 'Escape') {
+          input.removeEventListener('blur', saveBright);
+          brightValEl.innerHTML = '';
+          brightValEl.textContent = oldText;
+          brightValEl.style.borderBottom = '';
+        }
+      });
+      input.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        let val = parseInt(input.value, 10);
+        if (isNaN(val)) val = curPct;
+        val = e.deltaY < 0 ? Math.min(100, val + 1) : Math.max(0, val - 1);
+        input.value = val;
+      }, { passive: false });
+    });
   }
 
   const hexInput = $('colorHexInput');

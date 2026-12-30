@@ -56,14 +56,13 @@ html, body {
   align-items: center;
   gap: 0.56em;
   padding: 0.42em 0.72em 0.42em 0.64em;
-  border-radius: 0.55em;
+  border-radius: 0.32em;
   background: rgba(11, 15, 23, var(--hud-bg-opacity));
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  border: 1px solid color-mix(in srgb, var(--hud-text-color) 20%, transparent);
   font-family: var(--hud-font);
   color: var(--hud-text-color);
   white-space: nowrap;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .hud-card::before {
@@ -72,28 +71,22 @@ html, body {
   left: 0;
   top: 0.35em;
   bottom: 0.35em;
-  width: 0.18em;
-  border-radius: 0 0.18em 0.18em 0;
+  width: 0.13em;
+  border-radius: 1px;
   background: var(--hud-state-color);
-  box-shadow: 0 0 8px var(--hud-state-color);
   opacity: 0.9;
 }
 
 .hud-card.status-running {
   --hud-state-color: var(--hud-running-color);
-  border-color: color-mix(in srgb, var(--hud-running-color) 42%, rgba(255, 255, 255, 0.12));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .hud-card.status-paused {
   --hud-state-color: var(--hud-paused-color);
-  border-color: color-mix(in srgb, var(--hud-paused-color) 45%, rgba(255, 255, 255, 0.12));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .hud-card.status-idle {
   --hud-state-color: var(--hud-idle-color);
-  border-color: rgba(148, 163, 184, 0.24);
 }
 
 /* Frameless Afterburner / RTSS style when background opacity is near 0 */
@@ -228,7 +221,7 @@ html, body {
 }
 
 .hud-card.status-idle .hud-time {
-  color: color-mix(in srgb, var(--hud-text-color) 64%, #94a3b8);
+  color: color-mix(in srgb, var(--hud-text-color) 64%, var(--hud-idle-color));
 }
 
 .hud-status-badge {
@@ -241,16 +234,15 @@ html, body {
   border-radius: 0.35em;
   line-height: 1.1;
   color: var(--hud-state-color);
-  background: color-mix(in srgb, var(--hud-state-color) 16%, transparent);
-  border: 1px solid color-mix(in srgb, var(--hud-state-color) 42%, transparent);
+  background: transparent;
+  border: 1px solid transparent;
 }
 
 /* Edit / Drag Mode */
 .hud-card.is-edit-mode {
   cursor: grab;
-  border: 1.5px dashed #00ffa3 !important;
+  border: 1.5px dashed var(--hud-running-color) !important;
   background: rgba(11, 15, 23, max(0.75, var(--hud-bg-opacity))) !important;
-  box-shadow: 0 0 0 2px rgba(0, 255, 163, 0.2) !important;
 }
 
 .hud-card.is-edit-mode:active {
@@ -262,9 +254,9 @@ html, body {
   width: 1.55em;
   height: 1.55em;
   border-radius: 0.42em;
-  border: 1px solid rgba(0, 255, 163, 0.55);
-  background: rgba(0, 255, 163, 0.18);
-  color: #00ffa3;
+  border: 1px solid color-mix(in srgb, var(--hud-running-color) 55%, transparent);
+  background: color-mix(in srgb, var(--hud-running-color) 14%, transparent);
+  color: var(--hud-running-color);
   font-family: 'Inter', sans-serif;
   font-size: 0.72em;
   font-weight: 700;
@@ -277,8 +269,9 @@ html, body {
 }
 
 .hud-lock-btn:hover {
-  background: #00ffa3;
+  background: var(--hud-running-color);
   color: #0b0f17;
+  color: contrast-color(var(--hud-running-color));
 }
 
 .hud-lock-btn:active {

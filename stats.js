@@ -35,15 +35,16 @@
   let kpiDetailSessionTab = 'recent'; // 'recent' | 'shortest' | 'noted'
   let lastFilteredSessions = [];
 
+  // Keep DLC slices distinct when a game has no individual content colors.
   const DONUT_FALLBACK_COLORS = [
-    'hsl(162, 100%, 48%)',
-    'hsl(200, 100%, 55%)',
-    'hsl(272, 82%, 65%)',
-    'hsl(38, 100%, 56%)',
-    'hsl(340, 82%, 62%)',
-    'hsl(180, 82%, 48%)',
-    'hsl(54, 96%, 54%)',
-    'hsl(14, 90%, 60%)'
+    'var(--stats-accent, var(--accent))',
+    'var(--secondary)',
+    'color-mix(in srgb, var(--stats-accent, var(--accent)) 45%, var(--s3))',
+    'var(--text)',
+    'color-mix(in srgb, var(--stats-accent, var(--accent)) 65%, var(--text))',
+    'var(--muted)',
+    'color-mix(in srgb, var(--stats-accent, var(--accent)) 72%, var(--s3))',
+    'var(--line-strong)'
   ];
 
   // ── Shared Floating Chart Tooltip ──
@@ -724,7 +725,7 @@
           id: '__other__',
           label: dict.stats_other_games || 'Diğer Oyunlar',
           ms: tailMs,
-          color: 'hsl(220, 14%, 42%)',
+          color: 'var(--muted)',
           clickable: false
         }
       ];
@@ -754,7 +755,7 @@
 
     wrap.innerHTML = `
       <svg class="stats-donut-svg" viewBox="0 0 ${size} ${size}">
-        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="${strokeW}" />
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--s2)" stroke-width="${strokeW}" />
         ${svgSlices}
       </svg>
       <div class="stats-donut-center" id="statsDonutCenter">
@@ -764,10 +765,10 @@
     `;
 
     const centerEl = $('statsDonutCenter');
-    const setCenter = (val, lbl, color) => {
+    const setCenter = (val, lbl) => {
       if (!centerEl) return;
       centerEl.innerHTML = `
-        <span class="stats-donut-center-val" style="${color ? `color:${color}` : ''}">${esc(val)}</span>
+        <span class="stats-donut-center-val">${esc(val)}</span>
         <span class="stats-donut-center-lbl"><span class="stats-donut-marquee-track"><span class="stats-donut-marquee-copy">${esc(lbl)}</span></span></span>
       `;
       const lblWrap = centerEl.querySelector('.stats-donut-center-lbl');
@@ -784,7 +785,7 @@
         lblWrap.classList.add('is-marquee');
       }
     };
-    const resetCenter = () => setCenter(fmtCompactHours(totalMs), dict.stats_donut_total || 'Toplam', '');
+    const resetCenter = () => setCenter(fmtCompactHours(totalMs), dict.stats_donut_total || 'Toplam');
 
     const highlightId = (id) => {
       wrap.querySelectorAll('.stats-donut-slice').forEach(el => {
@@ -811,9 +812,9 @@
       if (item.clickable) el.style.cursor = 'pointer';
       el.addEventListener('mouseenter', (e) => {
         highlightId(item.id);
-        setCenter(`${pct}%`, item.label, item.color);
+        setCenter(`${pct}%`, item.label);
         showChartTooltip(e, `
-          <div class="sct-title" style="color:${esc(item.color)}">${esc(item.label)}</div>
+          <div class="sct-title">${esc(item.label)}</div>
           <div class="sct-row"><span>${esc(dict.stats_tt_duration || 'Süre')}</span><strong>${esc(fmtCompactHours(item.ms))}</strong></div>
           <div class="sct-row"><span>${esc(dict.stats_tt_share || 'Pay')}</span><strong>${pct}%</strong></div>
         `);
@@ -850,7 +851,7 @@
       `;
       row.addEventListener('mouseenter', () => {
         highlightId(item.id);
-        setCenter(`${pct.toFixed(1)}%`, item.label, item.color);
+        setCenter(`${pct.toFixed(1)}%`, item.label);
       });
       row.addEventListener('mouseleave', () => {
         highlightId(null);
@@ -1112,8 +1113,8 @@
         <g class="stats-bar-col" data-bidx="${i}">
           <rect x="${(padL + i * slotW).toFixed(1)}" y="${padT}" width="${slotW.toFixed(1)}" height="${plotH}" fill="transparent" class="stats-bar-hit" />
           ${clampedH > 0
-            ? `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${clampedH.toFixed(1)}" rx="${Math.min(5, barW / 2).toFixed(1)}" fill="url(#statsBarGrad)" class="stats-bar-rect" />`
-            : `<rect x="${x.toFixed(1)}" y="${(padT + plotH - 2).toFixed(1)}" width="${barW.toFixed(1)}" height="2" rx="1" fill="rgba(255,255,255,0.06)" />`
+            ? `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${clampedH.toFixed(1)}" rx="${Math.min(5, barW / 2).toFixed(1)}" fill="${esc(accent)}" class="stats-bar-rect" />`
+            : `<rect x="${x.toFixed(1)}" y="${(padT + plotH - 2).toFixed(1)}" width="${barW.toFixed(1)}" height="2" rx="1" fill="var(--border)" />`
           }
           ${visibleLabelIndices.has(i)
             ? `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" class="stats-axis-text">${esc(b.label)}</text>`
@@ -1125,12 +1126,6 @@
 
     wrap.innerHTML = `
       <svg class="stats-bar-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
-        <defs>
-          <linearGradient id="statsBarGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="${esc(accent)}" stop-opacity="0.95" />
-            <stop offset="100%" stop-color="${esc(accent)}" stop-opacity="0.28" />
-          </linearGradient>
-        </defs>
         ${gridSvg}
         ${barsSvg}
       </svg>
@@ -1544,11 +1539,10 @@
 
   function renderSelectedGameBanner(rangeSessions, filtered) {
     const bannerEl = $('statsGameBanner');
-    const bgEl = $('statsGameBannerBg');
     const coverWrap = $('statsGameCoverWrap');
     const nameEl = $('statsGameBannerName');
     const chipsEl = $('statsGameBannerChips');
-    if (!bannerEl || !bgEl || !coverWrap || !nameEl || !chipsEl) return;
+    if (!bannerEl || !coverWrap || !nameEl || !chipsEl) return;
 
     if (selectedGameFilter === 'all') {
       bannerEl.classList.add('hidden');
@@ -1581,14 +1575,12 @@
       lastBannerGameId = g.id;
     }
 
-    // Cover image & blurred ambient backdrop (only rebuild DOM if source or game changed)
+    // Cover image (only rebuild DOM if source or game changed)
     const renderKey = `${g.id}|${g.name || ''}|${coverUrl || ''}|${isCoverPoster ? '1' : '0'}`;
     if (coverWrap.dataset.renderKey !== renderKey) {
       coverWrap.dataset.renderKey = renderKey;
       coverWrap.innerHTML = '';
       coverWrap.classList.remove('is-exe-icon', 'is-fallback');
-      bgEl.innerHTML = '';
-      bgEl.classList.remove('has-cover-art');
 
       const showFallback = () => {
         coverWrap.innerHTML = '';
@@ -1598,8 +1590,6 @@
         span.className = 'stats-game-cover-initials';
         span.textContent = gameInitials;
         coverWrap.appendChild(span);
-        bgEl.innerHTML = '';
-        bgEl.classList.remove('has-cover-art');
       };
 
       if (coverUrl) {
@@ -1617,20 +1607,6 @@
           img.onerror = showFallback;
         }
         coverWrap.appendChild(img);
-
-        if (isCoverPoster) {
-          const bgImg = document.createElement('img');
-          bgImg.className = 'stats-game-banner-bg-img';
-          bgImg.src = coverUrl;
-          bgImg.alt = '';
-          bgImg.decoding = 'async';
-          bgImg.onerror = () => {
-            bgImg.remove();
-            bgEl.classList.remove('has-cover-art');
-          };
-          bgEl.appendChild(bgImg);
-          bgEl.classList.add('has-cover-art');
-        }
       } else {
         showFallback();
       }
@@ -2101,14 +2077,8 @@
         </div>
         <div class="skd-chart-wrap" id="skdCumChart">
           <svg class="skd-cum-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
-            <defs>
-              <linearGradient id="skdCumAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="${esc(accent)}" stop-opacity="0.34" />
-                <stop offset="100%" stop-color="${esc(accent)}" stop-opacity="0.02" />
-              </linearGradient>
-            </defs>
             ${gridSvg}
-            ${areaPath ? `<path d="${areaPath}" fill="url(#skdCumAreaGrad)" />` : ''}
+            ${areaPath ? `<path d="${areaPath}" fill="${esc(accent)}" fill-opacity="0.12" />` : ''}
             ${coords.length > 1 ? `<path d="${linePath}" fill="none" stroke="${esc(accent)}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />` : ''}
             ${xLabelsSvg}
             ${pointsSvg}
@@ -2960,6 +2930,7 @@
     const contentEl = $('statsContent');
     const viewEl = $('statsKpiDetailView');
     if (contentEl) contentEl.classList.add('hidden');
+    $('statsKpiDetailBody')?.classList.remove('skd-enter');
     if (viewEl) {
       viewEl.classList.remove('hidden');
       viewEl.classList.remove('skd-enter');
@@ -4465,11 +4436,12 @@
         if (!nextType || nextType === kpiDetailType) return;
         kpiDetailType = nextType;
         renderKpiDetailViewContent();
-        const viewEl = $('statsKpiDetailView');
-        if (viewEl) {
-          viewEl.classList.remove('skd-enter');
-          void viewEl.offsetWidth;
-          viewEl.classList.add('skd-enter');
+        // Keep the navigation stationary while the selected report enters.
+        const body = $('statsKpiDetailBody');
+        if (body) {
+          body.classList.remove('skd-enter');
+          void body.offsetWidth;
+          body.classList.add('skd-enter');
         }
         recordStatsHistory();
       });

@@ -10,10 +10,6 @@
 </head>
 <body>
 
-  <div class="bg-grid"></div>
-  <div class="bg-glow glow-1"></div>
-  <div class="bg-glow glow-2"></div>
-
   <!-- TITLEBAR -->
   <div class="titlebar">
     <div class="tb-left">
@@ -98,8 +94,14 @@
     <main class="main" id="mainContent">
       <!-- Welcome state -->
       <div class="welcome-screen" id="welcomeScreen">
-        <div class="welcome-glow"></div>
-        <div class="welcome-icon" id="welcomeIcon">🎮</div>
+        <button type="button" class="welcome-icon" id="welcomeIcon" aria-labelledby="welcomeAddBtn">
+          <svg viewBox="0 0 48 48" width="54" height="54" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M16 12h16c5 0 8 4 9 10l2 11c1 6-5 8-9 4l-5-6H19l-5 6c-4 4-10 2-9-4l2-11c1-6 4-10 9-10Z"/>
+            <path d="M12 22h8m-4-4v8"/>
+            <circle cx="30" cy="24" r="1.6" fill="currentColor" stroke="none"/>
+            <circle cx="35" cy="19" r="1.6" fill="currentColor" stroke="none"/>
+          </svg>
+        </button>
         <h1 class="welcome-title" data-i18n="welcome_title">Hoş Geldin!</h1>
         <p class="welcome-sub" data-i18n="welcome_sub">Sol panelden bir oyun seç veya yeni oyun ekle.</p>
         <button class="btn-welcome-add" id="welcomeAddBtn" data-i18n="welcome_add_btn" data-tooltip-key="tt_add_game">＋ İlk Oyununu Ekle</button>
@@ -108,7 +110,7 @@
       <!-- Game page (hidden until game selected) -->
       <div class="game-page hidden" id="gamePage">
 
-        <!-- Game Hero Header -->
+        <!-- Game Identity Header -->
         <div class="game-header" id="gameHeader">
           <div class="game-header-bg" id="gameHeaderBg" aria-hidden="true"></div>
           <div class="game-header-inner">
@@ -121,11 +123,15 @@
             </div>
             <div class="game-header-right">
               <div class="game-auto-status" id="gameAutoStatus">
+                <svg class="auto-signal-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="2"></circle>
+                  <path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4 0a6 6 0 0 0 0-8.4M5 5a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14"></path>
+                </svg>
                 <span class="auto-dot" id="autoStatusDot"></span>
                 <span id="autoStatusText">İzleniyor</span>
               </div>
               <button class="btn-icon-danger" id="deleteGameBtn" title="Oyunu Sil" data-i18n-title="delete_game_title" data-tooltip-key="tt_delete_game">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M3 6h18"></path>
                   <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
                   <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
@@ -137,13 +143,15 @@
           </div>
         </div>
 
-        <!-- Timer Console -->
+        <!-- Timer Instrument -->
         <div class="timer-card" id="timerCard">
-          <div class="timer-card-glow" aria-hidden="true"></div>
           <div class="timer-card-bar">
-            <div class="session-badge" id="sessionBadge">
-              <svg class="session-badge-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>
-              <span data-i18n="badge_waiting">Oturum bekleniyor</span>
+            <div class="timer-meta-left">
+              <div class="session-badge" id="sessionBadge">
+                <span data-i18n="badge_waiting">Oturum bekleniyor</span>
+              </div>
+              <span class="timer-meta-dot" aria-hidden="true"></span>
+              <span class="timer-target-name" id="timerActiveTarget" data-i18n="dlc_main_game">Ana Oyun</span>
             </div>
             <div class="status-row">
               <div class="inact-bar-wrap" id="inactWrap">
@@ -156,217 +164,177 @@
               </div>
             </div>
           </div>
-          <div class="timer-display" id="timerDisplay">
-            <span id="th">00</span><span class="col blink">:</span><span id="tm">00</span><span class="col blink">:</span><span id="ts">00</span>
+          <div class="timer-transport">
+            <div class="timer-display" id="timerDisplay">
+              <span class="t-seg" id="th">00</span><span class="col blink">:</span><span class="t-seg" id="tm">00</span><span class="col blink">:</span><span class="t-seg t-sec" id="ts">00</span>
+            </div>
+            <div class="controls">
+              <button class="btn-start" id="startBtn" data-tooltip-key="tt_start">
+                <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>
+                <span data-i18n="start">Başlat</span>
+              </button>
+              <button class="btn-pause" id="pauseBtn" disabled data-tooltip-key="tt_pause">
+                <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                <span data-i18n="pause">Duraklat</span>
+              </button>
+              <button class="btn-stop" id="stopBtn" disabled data-tooltip-key="tt_stop">
+                <svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+                <span data-i18n="stop">Bitir</span>
+              </button>
+            </div>
           </div>
-          <div class="controls">
-            <button class="btn-start" id="startBtn" data-tooltip-key="tt_start">
-              <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>
-              <span data-i18n="start">Başlat</span>
-            </button>
-            <button class="btn-pause" id="pauseBtn" disabled data-tooltip-key="tt_pause">
-              <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
-              <span data-i18n="pause">Duraklat</span>
-            </button>
-            <button class="btn-stop" id="stopBtn" disabled data-tooltip-key="tt_stop">
-              <svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
-              <span data-i18n="stop">Bitir</span>
-            </button>
-          </div>
+          <div class="timer-second-strip" id="timerSecondStrip" aria-hidden="true"></div>
         </div>
 
-        <!-- KPI Metrics Grid -->
+        <!-- Unified Telemetry Strip -->
         <div class="stats-bar">
           <div class="stat-card stat-card-today">
-            <div class="stat-card-head">
-              <span class="stat-label" data-i18n="today">Bugün</span>
-              <div class="icon-wrapper glass-blue">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <polyline points="12 6 12 12 16 14"></polyline>
-                </svg>
-              </div>
-            </div>
+            <span class="stat-label" data-i18n="today">Bugün</span>
             <span class="stat-val" id="statToday">--</span>
           </div>
           <div class="stat-card stat-card-total">
-            <div class="stat-card-head">
-              <span class="stat-label" data-i18n="total">Toplam</span>
-              <div class="icon-wrapper glass-amber">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                  <line x1="16" y1="2" x2="16" y2="6"></line>
-                  <line x1="8" y1="2" x2="8" y2="6"></line>
-                  <line x1="3" y1="10" x2="21" y2="10"></line>
-                </svg>
-              </div>
-            </div>
+            <span class="stat-label" data-i18n="total">Toplam</span>
             <span class="stat-val" id="statTotal">--</span>
           </div>
           <div class="stat-card stat-card-best">
-            <div class="stat-card-head">
-              <span class="stat-label" data-i18n="best">En Uzun</span>
-              <div class="icon-wrapper glass-green">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
-                  <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
-                  <path d="M4 22h16"></path>
-                  <path d="M10 14.66V17c0 .55-.45 1-1 1H4v2h16v-2h-5c-.55 0-1-.45-1-1v-2.34"></path>
-                  <path d="M12 2a6 6 0 0 0-6 6v5a6 6 0 0 0 12 0V8a6 6 0 0 0-6-6z"></path>
-                </svg>
-              </div>
-            </div>
+            <span class="stat-label" data-i18n="best">En Uzun</span>
             <span class="stat-val" id="statBest">--</span>
           </div>
           <div class="stat-card stat-card-sessions">
-            <div class="stat-card-head">
-              <span class="stat-label" data-i18n="session">Oturum</span>
-              <div class="icon-wrapper glass-purple">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <line x1="6" y1="12" x2="10" y2="12"></line>
-                  <line x1="8" y1="10" x2="8" y2="14"></line>
-                  <line x1="15" y1="13" x2="15.01" y2="13"></line>
-                  <line x1="18" y1="11" x2="18.01" y2="11"></line>
-                  <rect x="2" y="6" width="20" height="12" rx="3" ry="3"></rect>
-                </svg>
-              </div>
-            </div>
+            <span class="stat-label" data-i18n="session">Oturum</span>
             <span class="stat-val" id="statCount">0</span>
           </div>
         </div>
 
-        <!-- Bento Deck: DLCs & Sub-targets + HowLongToBeat -->
-        <div class="game-bento-grid">
-          <!-- DLCs & Sub-targets Section -->
-          <div class="dlc-section">
-            <div class="dlc-header">
-              <h2 class="dlc-title-container">
-                <div class="icon-wrapper glass-teal">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-                    <polyline points="2 17 12 22 22 17"></polyline>
-                    <polyline points="2 12 12 17 22 12"></polyline>
-                  </svg>
-                </div>
-                <span data-i18n="dlc_title">DLC'ler & Alt Hedefler</span>
-              </h2>
-              <div class="section-header-actions">
-                <button class="btn-add-dlc" id="selectDlcsBtn" data-tooltip-key="tt_select_dlc" data-i18n="select">Seç</button>
-                <button class="btn-add-dlc" id="addDlcBtn" data-tooltip-key="tt_add_dlc" data-i18n="dlc_add_btn">＋ DLC Ekle</button>
-              </div>
-            </div>
-            <div class="dlcs-edit-bar" id="dlcsEditBar">
-              <div class="edit-bar-left">
-                <label class="checkbox-label select-all-label" style="margin-bottom: 0;">
-                  <input type="checkbox" id="selectAllDlcsCheckbox" />
-                  <span data-i18n="select_all">Tümünü Seç</span>
-                </label>
-                <span class="select-count" id="selectDlcCountText">0 seçildi</span>
-              </div>
-              <div class="edit-bar-right" style="display: flex; gap: 8px;">
-                <button class="btn-clear-sessions btn-danger-action" id="deleteSelectedDlcsBtn" data-i18n="confirm_delete_selected_title">Sil</button>
-                <button class="btn-clear-sessions" id="cancelDlcSelectBtn" data-i18n="cancel">İptal</button>
-              </div>
-            </div>
+        <!-- DLCs & Sub-targets Panel -->
+        <section class="dlc-section">
+          <div class="dlc-top-row">
+            <h2 class="dlc-title-container">
+              <span data-i18n="dlc_title">DLC'ler & Alt Hedefler</span>
+            </h2>
             <div class="dlc-list" id="dlcList">
               <!-- Injected by JS -->
             </div>
+            <div class="section-header-actions">
+              <button class="btn-add-dlc" id="selectDlcsBtn" data-tooltip-key="tt_select_dlc" data-i18n="select">Seç</button>
+              <span class="action-rule" aria-hidden="true"></span>
+              <button class="btn-add-dlc" id="addDlcBtn" data-tooltip-key="tt_add_dlc" data-i18n="dlc_add_btn">＋ DLC Ekle</button>
+            </div>
+          </div>
+          <div class="dlcs-edit-bar" id="dlcsEditBar">
+            <div class="edit-bar-left">
+              <label class="checkbox-label select-all-label" style="margin-bottom: 0;">
+                <input type="checkbox" id="selectAllDlcsCheckbox" />
+                <span data-i18n="select_all">Tümünü Seç</span>
+              </label>
+              <span class="select-count" id="selectDlcCountText">0 seçildi</span>
+            </div>
+            <div class="edit-bar-right" style="display: flex; gap: 8px;">
+              <button class="btn-clear-sessions btn-danger-action" id="deleteSelectedDlcsBtn" data-i18n="confirm_delete_selected_title">Sil</button>
+              <button class="btn-clear-sessions" id="cancelDlcSelectBtn" data-i18n="cancel">İptal</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- HowLongToBeat Panel -->
+        <section class="hltb-section" id="hltbSection">
+          <div class="hltb-header">
+            <h2 class="dlc-title-container" id="hltbHeaderTitle">
+              <span>HowLongToBeat</span>
+            </h2>
+            <div class="section-header-actions">
+              <button class="btn-hltb-action" id="hltbLinkBtn" data-tooltip-key="tt_hltb_link">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                </svg>
+                <span data-i18n="hltb_link_manually">HLTB Eşleştir</span>
+              </button>
+              <span class="action-rule" id="hltbLinkRule" style="display: none;" aria-hidden="true"></span>
+              <button class="dlc-item-del" id="hltbUnlinkBtn" style="display: none;" title="Eşleşmeyi Kaldır" data-i18n-title="hltb_unlink" data-tooltip-key="tt_hltb_unlink">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M8 14l-2 2a4 4 0 0 0 6 6l3-3"></path>
+                  <path d="M16 10l2-2a4 4 0 0 0-6-6L9 5"></path>
+                  <line x1="4" y1="4" x2="20" y2="20"></line>
+                </svg>
+              </button>
+            </div>
           </div>
 
-          <!-- HowLongToBeat Section -->
-          <div class="dlc-section hltb-section" id="hltbSection">
-            <div class="dlc-header">
-              <h2 class="dlc-title-container" id="hltbHeaderTitle">
-                <div class="icon-wrapper glass-orange">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="14" r="8"></circle>
-                    <polyline points="12 10 12 14 15 15"></polyline>
-                    <line x1="10" y1="2" x2="14" y2="2"></line>
-                    <line x1="12" y1="2" x2="12" y2="6"></line>
-                  </svg>
+          <div class="hltb-compare" id="hltbCompare" style="display: none;">
+            <div class="hltb-compare-info" id="hltbGameTitle">
+              <div class="hltb-head">
+                <img id="hltbGameImage" class="hltb-game-image" src="" alt="Game Art" />
+                <div class="hltb-head-text">
+                  <span class="hltb-matched-label" data-i18n="hltb_matched_label">HowLongToBeat Eşleşmesi</span>
+                  <div class="hltb-match-row">
+                    <svg class="hltb-match-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                    </svg>
+                    <h3 id="hltbGameTitleName" class="hltb-game-title-name"></h3>
+                  </div>
+                  <div class="hltb-ratings-container" id="hltbRatingsContainer">
+                    <div class="hltb-rating-item" id="ratingMetacritic" style="display: none;" data-tooltip-key="tt_metacritic">
+                      <span class="rating-source">Metacritic</span>
+                      <span class="rating-val" id="valMetacritic">--</span>
+                    </div>
+                    <div class="hltb-rating-item" id="ratingIgn" style="display: none;" data-tooltip-key="tt_ign">
+                      <span class="rating-source">IGN</span>
+                      <span class="rating-val" id="valIgn">--</span>
+                    </div>
+                    <div class="hltb-rating-item" id="ratingOpencritic" style="display: none;" data-tooltip-key="tt_opencritic">
+                      <span class="rating-source">OpenCritic</span>
+                      <span class="rating-val" id="valOpencritic">--</span>
+                    </div>
+                  </div>
                 </div>
-                <span>HowLongToBeat</span>
-              </h2>
-              <div class="section-header-actions">
-                <button class="btn-hltb-action" id="hltbLinkBtn" data-tooltip-key="tt_hltb_link">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
-                    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
-                  </svg>
-                  <span data-i18n="hltb_link_manually">HLTB Eşleştir</span>
-                </button>
-                <button class="dlc-item-del" id="hltbUnlinkBtn" style="display: none;" title="Eşleşmeyi Kaldır" data-i18n-title="hltb_unlink" data-tooltip-key="tt_hltb_unlink">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polyline points="3 6 5 6 21 6"></polyline>
-                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                  </svg>
-                </button>
+              </div>
+              <div class="hltb-progress-readout" id="hltbProgressReadout">
+                <div class="hltb-pct" id="hltbPct">--</div>
+                <div class="hltb-remaining" id="hltbRemaining"></div>
               </div>
             </div>
-            <div class="hltb-matched-header" id="hltbGameTitle" style="display: none;">
-              <img id="hltbGameImage" class="hltb-game-image" src="" alt="Game Art" />
-              <div class="hltb-game-info">
-                <span class="hltb-matched-label" data-i18n="hltb_matched_label">HowLongToBeat Eşleşmesi</span>
-                <h3 id="hltbGameTitleName" class="hltb-game-title-name"></h3>
-              </div>
-              <div class="hltb-ratings-container" id="hltbRatingsContainer">
-                <div class="hltb-rating-item" id="ratingMetacritic" style="display: none;" data-tooltip-key="tt_metacritic">
-                  <svg viewBox="0 0 24 24" width="20" height="20" class="rating-logo"><rect width="24" height="24" rx="4" fill="#000000"/><text x="12" y="16.5" font-family="'Orbitron', 'Inter', sans-serif" font-weight="900" font-size="12" fill="#ffcc00" text-anchor="middle">M</text></svg>
-                  <span class="rating-val" id="valMetacritic">--</span>
-                </div>
-                <div class="hltb-rating-item" id="ratingIgn" style="display: none;" data-tooltip-key="tt_ign">
-                  <svg viewBox="0 0 24 24" width="20" height="20" class="rating-logo"><rect width="24" height="24" rx="4" fill="#f02828"/><text x="12" y="15.5" font-family="'Orbitron', 'Inter', sans-serif" font-weight="900" font-size="10" fill="#ffffff" text-anchor="middle" letter-spacing="-0.5px">IGN</text></svg>
-                  <span class="rating-val" id="valIgn">--</span>
-                </div>
-                <div class="hltb-rating-item" id="ratingOpencritic" style="display: none;" data-tooltip-key="tt_opencritic">
-                  <svg viewBox="0 0 24 24" width="20" height="20" class="rating-logo"><polygon points="12,2 22,8 22,18 12,24 2,18 2,8" fill="#fc430a"/><text x="12" y="15.5" font-family="'Orbitron', 'Inter', sans-serif" font-weight="900" font-size="10" fill="#ffffff" text-anchor="middle">OC</text></svg>
-                  <span class="rating-val" id="valOpencritic">--</span>
-                </div>
-              </div>
-            </div>
-            <div class="hltb-times-container" id="hltbTimesContainer" style="display: none;">
-              <div class="hltb-time-card">
+
+            <div class="hltb-times-container" id="hltbTimesContainer" role="group" aria-label="HowLongToBeat">
+              <button type="button" class="hltb-time-card" data-hltb-goal="main" aria-pressed="true">
                 <span class="hltb-label" data-i18n="hltb_main_story">Ana Hikaye</span>
                 <span class="hltb-value" id="hltbMainTime">--</span>
-              </div>
-              <div class="hltb-time-card">
+                <span class="hltb-track" id="hltbMainTrack"><i class="hltb-track-fill" id="hltbMainFill"></i></span>
+              </button>
+              <button type="button" class="hltb-time-card" data-hltb-goal="plus" aria-pressed="false">
                 <span class="hltb-label" data-i18n="hltb_main_extras">Ana + Ekstralar</span>
                 <span class="hltb-value" id="hltbPlusTime">--</span>
-              </div>
-              <div class="hltb-time-card">
+                <span class="hltb-track" id="hltbPlusTrack"><i class="hltb-track-fill" id="hltbPlusFill"></i></span>
+              </button>
+              <button type="button" class="hltb-time-card" data-hltb-goal="completionist" aria-pressed="false">
                 <span class="hltb-label" data-i18n="hltb_completionist">%100 / Tamamlayıcı</span>
                 <span class="hltb-value" id="hltb100Time">--</span>
-              </div>
-            </div>
-            <div class="hltb-empty-state" id="hltbEmptyState">
-              <span class="hltb-empty-text" data-i18n="hltb_not_matched">HowLongToBeat verisi eşleştirilmemiş.</span>
+                <span class="hltb-track" id="hltb100Track"><i class="hltb-track-fill" id="hltb100Fill"></i></span>
+              </button>
             </div>
           </div>
-        </div>
+
+          <div class="hltb-empty-state" id="hltbEmptyState">
+            <span class="hltb-empty-text" data-i18n="hltb_not_matched">HowLongToBeat verisi eşleştirilmemiş.</span>
+          </div>
+        </section>
 
         <!-- Sessions -->
-        <div class="sessions-section">
+        <section class="sessions-section">
           <div class="sessions-header">
             <h2 class="sessions-title-container">
-              <div class="icon-wrapper glass-purple">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                  <polyline points="14 2 14 8 20 8"></polyline>
-                  <line x1="16" y1="13" x2="8" y2="13"></line>
-                  <line x1="16" y1="17" x2="8" y2="17"></line>
-                  <polyline points="10 9 9 9 8 9"></polyline>
-                </svg>
-              </div>
               <span data-i18n="session_history">Oturum Geçmişi</span>
             </h2>
             <div class="section-header-actions">
               <button class="btn-add-session" id="addSessionBtn" data-tooltip-key="tt_add_session">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <line x1="12" y1="5" x2="12" y2="19"></line>
                   <line x1="5" y1="12" x2="19" y2="12"></line>
                 </svg>
               </button>
               <button class="btn-clear-sessions" id="selectSessionsBtn" data-tooltip-key="tt_select_sessions" data-i18n="select">Seç</button>
+              <span class="action-rule" aria-hidden="true"></span>
               <button class="btn-clear-sessions" id="clearSessionsBtn" data-tooltip-key="tt_clear_sessions" data-i18n="clear">Temizle</button>
             </div>
           </div>
@@ -429,7 +397,7 @@
               <p data-i18n="no_sessions">Henüz oturum yok</p>
             </div>
           </div>
-        </div>
+        </section>
 
       </div><!-- /game-page -->
 
@@ -556,102 +524,92 @@
 
         <!-- Dashboard Content -->
         <div class="stats-content" id="statsContent">
-          <!-- KPI Cards -->
-          <div class="stats-kpi-grid" id="statsKpiGrid">
-            <div class="stats-kpi-card is-clickable" id="statsKpiTotalTimeCard" data-kpi-detail="total-time" role="button" tabindex="0" data-tooltip-key="tt_stats_kpi_detail">
-              <div class="stats-kpi-top">
-                <span class="stats-kpi-label" data-i18n="stats_kpi_total_time">Toplam Oyun Süresi</span>
-                <span class="stats-kpi-icon">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
-                    <circle cx="12" cy="12" r="9"></circle>
-                    <polyline points="12 7 12 12 15 14"></polyline>
-                  </svg>
-                </span>
+          <!-- Top Editorial Band: Left (Hero KPIs + Playtime Chart) | Right (Game Distribution Donut) -->
+          <div class="stats-top-editorial">
+            <div class="stats-top-left">
+              <!-- KPI Strip -->
+              <div class="stats-kpi-grid" id="statsKpiGrid">
+                <div class="stats-kpi-card stats-kpi-hero is-clickable" id="statsKpiTotalTimeCard" data-kpi-detail="total-time" role="button" tabindex="0" data-tooltip-key="tt_stats_kpi_detail">
+                  <div class="stats-kpi-top">
+                    <span class="stats-kpi-label" data-i18n="stats_kpi_total_time">Toplam Oyun Süresi</span>
+                    <span class="stats-kpi-open-cue" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12">
+                        <line x1="7" y1="17" x2="17" y2="7"></line>
+                        <polyline points="7 7 17 7 17 17"></polyline>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="stats-kpi-val" id="statsKpiTotalTime">0dk</div>
+                  <div class="stats-kpi-footer">
+                    <div class="stats-kpi-sub" id="statsKpiTotalTimeSub">—</div>
+                  </div>
+                </div>
+                <div class="stats-kpi-card is-clickable" id="statsKpiSessionsCard" data-kpi-detail="sessions" role="button" tabindex="0" data-tooltip-key="tt_stats_kpi_detail">
+                  <div class="stats-kpi-top">
+                    <span class="stats-kpi-label" data-i18n="stats_kpi_sessions">Toplam Oturum</span>
+                    <span class="stats-kpi-open-cue" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12">
+                        <line x1="7" y1="17" x2="17" y2="7"></line>
+                        <polyline points="7 7 17 7 17 17"></polyline>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="stats-kpi-val" id="statsKpiSessions">0</div>
+                  <div class="stats-kpi-footer">
+                    <div class="stats-kpi-sub" id="statsKpiSessionsSub">—</div>
+                  </div>
+                </div>
+                <div class="stats-kpi-card is-clickable" id="statsKpiStreakCard" data-kpi-detail="streak" role="button" tabindex="0">
+                  <div class="stats-kpi-top">
+                    <span class="stats-kpi-label" data-i18n="stats_kpi_streak">En Uzun Seri</span>
+                    <span class="stats-kpi-open-cue" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12">
+                        <line x1="7" y1="17" x2="17" y2="7"></line>
+                        <polyline points="7 7 17 7 17 17"></polyline>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="stats-kpi-val" id="statsKpiStreak">0</div>
+                  <div class="stats-kpi-range hidden" id="statsKpiStreakRange"></div>
+                  <div class="stats-kpi-footer">
+                    <div class="stats-kpi-sub" id="statsKpiStreakSub">—</div>
+                  </div>
+                </div>
+                <div class="stats-kpi-card is-clickable" id="statsKpiMarathonCard" data-kpi-detail="marathon" role="button" tabindex="0" data-tooltip-key="tt_stats_kpi_detail">
+                  <div class="stats-kpi-top">
+                    <span class="stats-kpi-label" data-i18n="stats_kpi_marathon">En Uzun Maraton</span>
+                    <span class="stats-kpi-open-cue" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12">
+                        <line x1="7" y1="17" x2="17" y2="7"></line>
+                        <polyline points="7 7 17 7 17 17"></polyline>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="stats-kpi-val" id="statsKpiMarathon">0dk</div>
+                  <div class="stats-kpi-footer">
+                    <div class="stats-kpi-sub" id="statsKpiMarathonSub">—</div>
+                  </div>
+                </div>
               </div>
-              <div class="stats-kpi-val" id="statsKpiTotalTime">0dk</div>
-              <div class="stats-kpi-footer">
-                <div class="stats-kpi-sub" id="statsKpiTotalTimeSub">—</div>
-                <span class="stats-kpi-open-cue" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12">
-                    <line x1="7" y1="17" x2="17" y2="7"></line>
-                    <polyline points="7 7 17 7 17 17"></polyline>
-                  </svg>
-                </span>
-              </div>
-            </div>
-            <div class="stats-kpi-card is-clickable" id="statsKpiSessionsCard" data-kpi-detail="sessions" role="button" tabindex="0" data-tooltip-key="tt_stats_kpi_detail">
-              <div class="stats-kpi-top">
-                <span class="stats-kpi-label" data-i18n="stats_kpi_sessions">Toplam Oturum</span>
-                <span class="stats-kpi-icon">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
-                    <rect x="2" y="6" width="20" height="12" rx="3"></rect>
-                    <path d="M6 12h4M8 10v4"></path>
-                    <circle cx="15" cy="11" r="0.8" fill="currentColor"></circle>
-                    <circle cx="17.5" cy="13" r="0.8" fill="currentColor"></circle>
-                  </svg>
-                </span>
-              </div>
-              <div class="stats-kpi-val" id="statsKpiSessions">0</div>
-              <div class="stats-kpi-footer">
-                <div class="stats-kpi-sub" id="statsKpiSessionsSub">—</div>
-                <span class="stats-kpi-open-cue" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12">
-                    <line x1="7" y1="17" x2="17" y2="7"></line>
-                    <polyline points="7 7 17 7 17 17"></polyline>
-                  </svg>
-                </span>
-              </div>
-            </div>
-            <div class="stats-kpi-card is-clickable" id="statsKpiStreakCard" data-kpi-detail="streak" role="button" tabindex="0">
-              <div class="stats-kpi-top">
-                <span class="stats-kpi-label" data-i18n="stats_kpi_streak">En Uzun Seri</span>
-                <span class="stats-kpi-icon">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
-                    <path d="M12 2c.5 3.5-2 5.5-2 8.5a4 4 0 0 0 8 0c0-3-2-5-3-7.5 2.5 1.5 5 4.5 5 8.5a8 8 0 1 1-16 0c0-4 3-7 8-9.5z"></path>
-                  </svg>
-                </span>
-              </div>
-              <div class="stats-kpi-val" id="statsKpiStreak">0</div>
-              <div class="stats-kpi-range hidden" id="statsKpiStreakRange"></div>
-              <div class="stats-kpi-footer">
-                <div class="stats-kpi-sub" id="statsKpiStreakSub">—</div>
-                <span class="stats-kpi-open-cue" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12">
-                    <line x1="7" y1="17" x2="17" y2="7"></line>
-                    <polyline points="7 7 17 7 17 17"></polyline>
-                  </svg>
-                </span>
-              </div>
-            </div>
-            <div class="stats-kpi-card is-clickable" id="statsKpiMarathonCard" data-kpi-detail="marathon" role="button" tabindex="0" data-tooltip-key="tt_stats_kpi_detail">
-              <div class="stats-kpi-top">
-                <span class="stats-kpi-label" data-i18n="stats_kpi_marathon">En Uzun Maraton</span>
-                <span class="stats-kpi-icon">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
-                    <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
-                    <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
-                    <path d="M4 22h16"></path>
-                    <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
-                    <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
-                    <path d="M18 2H6v7a6 6 0 0 0 12 0V2z"></path>
-                  </svg>
-                </span>
-              </div>
-              <div class="stats-kpi-val" id="statsKpiMarathon">0dk</div>
-              <div class="stats-kpi-footer">
-                <div class="stats-kpi-sub" id="statsKpiMarathonSub">—</div>
-                <span class="stats-kpi-open-cue" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12">
-                    <line x1="7" y1="17" x2="17" y2="7"></line>
-                    <polyline points="7 7 17 7 17 17"></polyline>
-                  </svg>
-                </span>
-              </div>
-            </div>
-          </div>
 
-          <!-- Row 1: Donut Distribution + Timeline Bar Chart -->
-          <div class="stats-grid-main">
+              <!-- Dominant Playtime Bar Chart -->
+              <section class="stats-card stats-timeline-card">
+                <div class="stats-card-header">
+                  <div>
+                    <h2 class="stats-card-title" data-i18n="stats_timeline_title">Zaman Çizelgesi</h2>
+                    <p class="stats-card-hint" id="statsTimelineSub">—</p>
+                  </div>
+                  <div class="stats-granularity-pills" id="statsGranularityPills">
+                    <button type="button" class="stats-pill-btn" data-gran="day" data-i18n="stats_gran_day">Günlük</button>
+                    <button type="button" class="stats-pill-btn" data-gran="week" data-i18n="stats_gran_week">Haftalık</button>
+                    <button type="button" class="stats-pill-btn" data-gran="month" data-i18n="stats_gran_month">Aylık</button>
+                  </div>
+                </div>
+                <div class="stats-bar-chart-wrap" id="statsTimelineChart"></div>
+              </section>
+            </div>
+
+            <!-- Right Column: Game Distribution Donut + Vertical Legend -->
             <section class="stats-card stats-donut-card">
               <div class="stats-card-header">
                 <div>
@@ -670,24 +628,9 @@
                 <div class="stats-donut-legend" id="statsDonutLegend"></div>
               </div>
             </section>
-
-            <section class="stats-card stats-timeline-card">
-              <div class="stats-card-header">
-                <div>
-                  <h2 class="stats-card-title" data-i18n="stats_timeline_title">Zaman Çizelgesi</h2>
-                  <p class="stats-card-hint" id="statsTimelineSub">—</p>
-                </div>
-                <div class="stats-granularity-pills" id="statsGranularityPills">
-                  <button type="button" class="stats-pill-btn" data-gran="month" data-i18n="stats_gran_month">Aylık</button>
-                  <button type="button" class="stats-pill-btn" data-gran="week" data-i18n="stats_gran_week">Haftalık</button>
-                  <button type="button" class="stats-pill-btn" data-gran="day" data-i18n="stats_gran_day">Günlük</button>
-                </div>
-              </div>
-              <div class="stats-bar-chart-wrap" id="statsTimelineChart"></div>
-            </section>
           </div>
 
-          <!-- Row 2: Yearly Activity Heatmap -->
+          <!-- Middle Full-Width Band: Yearly Activity Heatmap -->
           <section class="stats-card stats-heatmap-card">
             <div class="stats-card-header">
               <div>
@@ -715,8 +658,8 @@
             </div>
           </section>
 
-          <!-- Row 3: Hourly & Day-of-Week Analysis -->
-          <div class="stats-grid-half">
+          <!-- Bottom Editorial Band: Hourly + Weekday + Records Column -->
+          <div class="stats-bottom-editorial">
             <section class="stats-card">
               <div class="stats-card-header">
                 <div>
@@ -738,25 +681,26 @@
               </div>
               <div class="stats-weekday-wrap" id="statsWeekdayChart"></div>
             </section>
-          </div>
 
-          <!-- Row 4: Records & Habits Highlights -->
-          <div class="stats-highlights-grid">
-            <div class="stats-highlight-card">
-              <span class="stats-hl-label" data-i18n="stats_hl_best_day">En Aktif Gün (Rekor)</span>
-              <div class="stats-hl-val" id="statsHlBestDay">—</div>
-              <div class="stats-hl-sub" id="statsHlBestDaySub">—</div>
-            </div>
-            <div class="stats-highlight-card">
-              <span class="stats-hl-label" data-i18n="stats_hl_session_buckets">Oturum Süresi Dağılımı</span>
-              <div class="stats-bucket-bar" id="statsBucketBar"></div>
-              <div class="stats-bucket-legend" id="statsBucketLegend"></div>
-            </div>
-            <div class="stats-highlight-card">
-              <span class="stats-hl-label" data-i18n="stats_hl_habits">Alışkanlık Özeti</span>
-              <div class="stats-hl-val" id="statsHlHabits">—</div>
-              <div class="stats-hl-sub" id="statsHlHabitsSub">—</div>
-            </div>
+            <section class="stats-card stats-records-col">
+              <div class="stats-highlights-grid">
+                <div class="stats-highlight-card">
+                  <span class="stats-hl-label" data-i18n="stats_hl_best_day">En Aktif Gün (Rekor)</span>
+                  <div class="stats-hl-val" id="statsHlBestDay">—</div>
+                  <div class="stats-hl-sub" id="statsHlBestDaySub">—</div>
+                </div>
+                <div class="stats-highlight-card">
+                  <span class="stats-hl-label" data-i18n="stats_hl_session_buckets">Oturum Süresi Dağılımı</span>
+                  <div class="stats-bucket-bar" id="statsBucketBar"></div>
+                  <div class="stats-bucket-legend" id="statsBucketLegend"></div>
+                </div>
+                <div class="stats-highlight-card">
+                  <span class="stats-hl-label" data-i18n="stats_hl_habits">Alışkanlık Özeti</span>
+                  <div class="stats-hl-val" id="statsHlHabits">—</div>
+                  <div class="stats-hl-sub" id="statsHlHabitsSub">—</div>
+                </div>
+              </div>
+            </section>
           </div>
         </div>
 
@@ -819,46 +763,52 @@
     </main>
   </div>
 
-  <!-- ===== GLOBAL SETTINGS MODAL ===== -->
+  <!-- ===== GLOBAL SETTINGS WORKSPACE ===== -->
   <div class="overlay" id="settingsOverlay">
     <div class="modal-box settings-modal-box">
-      <div class="modal-header">
-        <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" style="color: var(--accent);">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      <aside class="settings-rail">
+        <button type="button" class="settings-rail-back" id="settingsClose" data-i18n-title="cancel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
           </svg>
-          <span data-i18n="settings_modal_title">Global Ayarlar</span>
-        </h3>
-        <button class="modal-close" id="settingsClose" data-i18n-title="cancel">✕</button>
-      </div>
+          <span data-i18n="cancel">Geri dön</span>
+        </button>
+        <h3 class="settings-rail-title" data-i18n="settings_modal_title">Ayarlar</h3>
 
-      <div class="tabs settings-tabs">
-        <button type="button" class="tab active" id="settingsTabGeneral" data-settings-tab="general">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"></path>
-          </svg>
-          <span data-i18n="settings_tab_general">Genel</span>
-        </button>
-        <button type="button" class="tab" id="settingsTabOverlay" data-settings-tab="overlay">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
-            <rect x="2" y="4" width="20" height="14" rx="2.5"></rect>
-            <path d="M8 21h8M12 18v3"></path>
-          </svg>
-          <span data-i18n="settings_tab_overlay">Oyun İçi Arayüz</span>
-        </button>
-        <button type="button" class="tab" id="settingsTabBackup" data-settings-tab="backup">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="7 10 12 15 17 10"></polyline>
-            <line x1="12" y1="15" x2="12" y2="3"></line>
-          </svg>
-          <span data-i18n="settings_tab_backup">Yedekleme</span>
-        </button>
-      </div>
+        <nav class="tabs settings-tabs" aria-label="Settings">
+          <button type="button" class="tab active" id="settingsTabGeneral" data-settings-tab="general">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"></path>
+            </svg>
+            <span data-i18n="settings_tab_general">Genel</span>
+          </button>
+          <button type="button" class="tab" id="settingsTabOverlay" data-settings-tab="overlay">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
+              <rect x="2" y="4" width="20" height="14" rx="2.5"></rect>
+              <path d="M8 21h8M12 18v3"></path>
+            </svg>
+            <span data-i18n="settings_tab_overlay">Oyun İçi Arayüz</span>
+          </button>
+          <button type="button" class="tab" id="settingsTabBackup" data-settings-tab="backup">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span data-i18n="settings_tab_backup">Yedekleme</span>
+          </button>
+        </nav>
 
-      <div class="modal-body" id="settingsModalBody">
+        <div class="settings-rail-foot">
+          <span class="settings-rail-brand">GAME-TIME</span>
+          <span class="settings-rail-sub">Tracker</span>
+        </div>
+      </aside>
+
+      <div class="settings-main">
+        <div class="modal-body" id="settingsModalBody">
         <div class="settings-pane" id="settingsPaneGeneral">
         <div class="settings-section-title app-theme-section-title">
           <span data-i18n="settings_section_theme">Görünüm ve Tema</span>
@@ -869,9 +819,9 @@
         </div>
         <div class="app-theme-dock-wrap">
           <div class="app-theme-dock">
-            <div class="app-theme-orb-list" id="appThemePresets"></div>
+            <div class="app-theme-grid" id="appThemePresets"></div>
             <div class="app-theme-dock-divider">
-              <button type="button" class="app-theme-palette-btn" id="appThemeCustomizeBtn" data-tooltip-key="theme_customize_tt" aria-expanded="false">
+              <button type="button" class="app-theme-palette-btn" id="appThemeCustomizeBtn" aria-controls="appThemeColorDrawer" aria-expanded="false">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
                   <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
                   <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
@@ -879,6 +829,7 @@
                   <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
                   <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path>
                 </svg>
+                <span data-i18n="theme_customize_tt">Renkleri özelleştir</span>
               </button>
             </div>
           </div>
@@ -1009,59 +960,32 @@
         </div><!-- /settingsPaneGeneral -->
 
         <div class="settings-pane hidden" id="settingsPaneOverlay">
-          <div class="overlay-studio-left">
-            <div class="overlay-preview-wrap">
-              <div class="overlay-preview-header">
-                <span class="overlay-preview-title" data-i18n="overlay_preview_title">Canlı Önizleme</span>
-                <div class="overlay-preview-states" id="overlayPreviewStateGroup">
-                  <button type="button" class="overlay-state-pill active" data-preview-state="running" data-i18n="overlay_preview_running">Devam</button>
-                  <button type="button" class="overlay-state-pill" data-preview-state="paused" data-i18n="overlay_preview_paused">Duraklatıldı</button>
-                  <button type="button" class="overlay-state-pill" data-preview-state="idle" data-i18n="overlay_preview_idle">Durdu</button>
-                </div>
-              </div>
-              <div class="overlay-preview-stage" id="overlayPreviewStage">
-                <div class="overlay-preview-hud status-running" id="overlayPreviewHud">
-                  <div class="oph-indicator" id="overlayPreviewIndicator"></div>
-                  <div class="oph-main">
-                    <div class="oph-game-name hidden" id="overlayPreviewGameName">
-                      <span class="oph-game-track" id="overlayPreviewGameTrack">
-                        <span class="oph-game-copy" id="overlayPreviewGameCopyA">Elden Ring</span>
-                      </span>
-                    </div>
-                    <div class="oph-timer-row">
-                      <span class="oph-time" id="overlayPreviewTime">01:24:36</span>
-                      <span class="oph-badge" id="overlayPreviewBadge">DEVAM</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label class="checkbox-label">
-                <input type="checkbox" id="overlayEnabledCheckbox" />
-                <span data-i18n="overlay_enabled_label">Oyun içi arayüzü (HUD) etkinleştir</span>
-              </label>
-              <p class="setting-hint" data-i18n="overlay_enabled_hint">Ekranın üstünde sayacın çalıştığını veya durduğunu gösteren hafif bir HUD penceresi açar.</p>
-            </div>
-
-            <div class="overlay-info-tip">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="12" y1="16" x2="12" y2="12"></line>
-                <line x1="12" y1="8" x2="12.01" y2="8"></line>
-              </svg>
-              <span data-i18n="overlay_fullscreen_tip">Tam ekran oyunlarda HUD'un üstte kalması için oyunun görüntü modunu <strong>Çerçevesiz Tam Ekran (Borderless Windowed)</strong> olarak ayarlamanız önerilir.</span>
-            </div>
-          </div>
-
           <div class="overlay-studio-right">
+            <div class="overlay-pane-head">
+              <div>
+                <h4 class="overlay-pane-title" data-i18n="settings_tab_overlay">Oyun İçi Arayüz</h4>
+                <p class="setting-hint" data-i18n="overlay_enabled_hint">Ekranın üstünde sayacın çalıştığını veya durduğunu gösteren hafif bir HUD penceresi açar.</p>
+              </div>
+              <label class="astra-switch" data-i18n-title="overlay_enabled_label">
+                <input type="checkbox" id="overlayEnabledCheckbox" />
+                <span class="astra-switch-track"></span>
+              </label>
+            </div>
+
             <div class="settings-section-title" data-i18n="overlay_section_activation">Etkinleştirme & Görünürlük</div>
-            <div class="form-group overlay-config-group">
+            <div class="form-group overlay-config-group settings-inline-row">
               <label data-i18n="overlay_visibility_label">Görünürlük Modu</label>
               <div class="overlay-seg-control" id="overlayVisibilityGroup">
                 <button type="button" class="overlay-seg-btn active" data-vis="active" data-i18n="overlay_vis_active">Sadece Aktifken</button>
                 <button type="button" class="overlay-seg-btn" data-vis="always" data-i18n="overlay_vis_always">Her Zaman Göster</button>
+              </div>
+            </div>
+
+            <div class="form-group overlay-config-group settings-inline-row">
+              <label data-i18n="overlay_timer_mode_label">Sayaç Modu</label>
+              <div class="overlay-seg-control" id="overlayTimerModeGroup">
+                <button type="button" class="overlay-seg-btn active" data-timer-mode="session" data-i18n="overlay_timer_session">Mevcut Oturum</button>
+                <button type="button" class="overlay-seg-btn" data-timer-mode="total" data-i18n="overlay_timer_total">Toplam Süre</button>
               </div>
             </div>
 
@@ -1083,7 +1007,7 @@
               </div>
             </div>
 
-            <div class="settings-section-title" data-i18n="overlay_section_position">Konum</div>
+            <div class="settings-section-title" data-i18n="overlay_section_position">Konum ve Boyut</div>
             <div class="form-group overlay-config-group">
               <label data-i18n="overlay_position_label">Ekran Konumu</label>
               <div class="overlay-pos-grid" id="overlayPosGrid">
@@ -1118,27 +1042,10 @@
               <select id="overlayDisplaySelect" class="form-input"></select>
             </div>
 
-            <div class="form-group overlay-config-group" id="overlayOffsetXGroup">
-              <label data-i18n="overlay_offset_x_label">Yatay Kenar Boşluğu</label>
-              <div class="setting-control">
-                <input type="range" id="overlayOffsetXSlider" min="0" max="300" step="10" value="20" />
-                <span class="setting-val" id="overlayOffsetXVal">20px</span>
-              </div>
-            </div>
-
-            <div class="form-group overlay-config-group" id="overlayOffsetYGroup">
-              <label data-i18n="overlay_offset_y_label">Dikey Kenar Boşluğu</label>
-              <div class="setting-control">
-                <input type="range" id="overlayOffsetYSlider" min="0" max="300" step="10" value="20" />
-                <span class="setting-val" id="overlayOffsetYVal">20px</span>
-              </div>
-            </div>
-
-            <div class="settings-section-title" data-i18n="overlay_section_appearance">Ölçek, Saydamlık ve Yazı Tipi</div>
             <div class="form-group overlay-config-group">
               <label data-i18n="overlay_scale_label">Ölçek</label>
               <div class="setting-control">
-                <input type="range" id="overlayScaleSlider" min="60" max="200" step="10" value="100" />
+                <input type="range" id="overlayScaleSlider" min="60" max="200" step="1" value="100" />
                 <span class="setting-val" id="overlayScaleVal">100%</span>
               </div>
             </div>
@@ -1146,7 +1053,7 @@
             <div class="form-group overlay-config-group">
               <label data-i18n="overlay_opacity_label">Genel Saydamlık</label>
               <div class="setting-control">
-                <input type="range" id="overlayOpacitySlider" min="20" max="100" step="10" value="90" />
+                <input type="range" id="overlayOpacitySlider" min="20" max="100" step="1" value="90" />
                 <span class="setting-val" id="overlayOpacityVal">90%</span>
               </div>
             </div>
@@ -1154,12 +1061,86 @@
             <div class="form-group overlay-config-group">
               <label data-i18n="overlay_bg_opacity_label">Arka Plan Saydamlığı</label>
               <div class="setting-control">
-                <input type="range" id="overlayBgOpacitySlider" min="0" max="100" step="10" value="70" />
+                <input type="range" id="overlayBgOpacitySlider" min="0" max="100" step="1" value="70" />
                 <span class="setting-val" id="overlayBgOpacityVal">70%</span>
               </div>
               <p class="setting-hint" data-i18n="overlay_bg_opacity_hint"><strong>%0</strong> yaptığında arka plan kaybolur ve Afterburner gibi sadece yüzen yazı görünür.</p>
             </div>
 
+            <div class="form-group overlay-config-group" id="overlayOffsetXGroup">
+              <label data-i18n="overlay_offset_x_label">Yatay Kenar Boşluğu</label>
+              <div class="setting-control">
+                <input type="range" id="overlayOffsetXSlider" min="0" max="300" step="1" value="20" />
+                <span class="setting-val" id="overlayOffsetXVal">20px</span>
+              </div>
+            </div>
+
+            <div class="form-group overlay-config-group" id="overlayOffsetYGroup">
+              <label data-i18n="overlay_offset_y_label">Dikey Kenar Boşluğu</label>
+              <div class="setting-control">
+                <input type="range" id="overlayOffsetYSlider" min="0" max="300" step="1" value="20" />
+                <span class="setting-val" id="overlayOffsetYVal">20px</span>
+              </div>
+            </div>
+
+            <div class="settings-section-title" data-i18n="overlay_section_content">İçerik</div>
+            <div class="form-group overlay-config-group">
+              <label class="checkbox-label">
+                <input type="checkbox" id="overlayShowGameNameCheckbox" checked />
+                <span data-i18n="overlay_show_game_label">Oyun adını göster</span>
+              </label>
+            </div>
+            <div class="form-group overlay-config-group">
+              <label class="checkbox-label">
+                <input type="checkbox" id="overlayShowStatusTextCheckbox" checked />
+                <span data-i18n="overlay_show_status_label">Durum etiketini göster (DEVAM / DURAKLATILDI)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="overlay-studio-left">
+            <div class="overlay-preview-wrap">
+              <div class="overlay-preview-header">
+                <span class="overlay-preview-title" data-i18n="overlay_preview_title">Canlı Önizleme</span>
+                <span class="overlay-preview-res">1920 × 1080</span>
+              </div>
+              <div class="overlay-preview-stage" id="overlayPreviewStage">
+                <svg class="overlay-preview-scene" viewBox="0 0 360 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="ophSky" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#191f31"/>
+                      <stop offset="65%" stop-color="#282c47"/>
+                      <stop offset="100%" stop-color="#353152"/>
+                    </linearGradient>
+                  </defs>
+                  <rect width="360" height="190" fill="url(#ophSky)"/>
+                  <circle cx="272" cy="72" r="26" fill="#f3dfc1" opacity=".88"/>
+                  <path d="M0 142 L58 98 L124 126 L196 86 L262 118 L322 92 L360 112 L360 190 L0 190 Z" fill="#1b1e33" opacity=".82"/>
+                  <path d="M0 160 L82 118 L166 148 L244 108 L360 144 L360 190 L0 190 Z" fill="#131625"/>
+                </svg>
+                <div class="overlay-preview-hud status-running" id="overlayPreviewHud">
+                  <div class="oph-indicator" id="overlayPreviewIndicator"></div>
+                  <div class="oph-main">
+                    <div class="oph-game-name hidden" id="overlayPreviewGameName">
+                      <span class="oph-game-track" id="overlayPreviewGameTrack">
+                        <span class="oph-game-copy" id="overlayPreviewGameCopyA">Elden Ring</span>
+                      </span>
+                    </div>
+                    <div class="oph-timer-row">
+                      <span class="oph-time" id="overlayPreviewTime">01:24:36</span>
+                      <span class="oph-badge" id="overlayPreviewBadge">DEVAM</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="overlay-preview-states" id="overlayPreviewStateGroup">
+                <button type="button" class="overlay-state-pill active" data-preview-state="running" data-i18n="overlay_preview_running">Devam</button>
+                <button type="button" class="overlay-state-pill" data-preview-state="paused" data-i18n="overlay_preview_paused">Duraklatıldı</button>
+                <button type="button" class="overlay-state-pill" data-preview-state="idle" data-i18n="overlay_preview_idle">Durdu</button>
+              </div>
+            </div>
+
+            <div class="settings-section-title" data-i18n="overlay_section_colors">Yazı ve Renkler</div>
             <div class="form-group overlay-config-group">
               <label data-i18n="overlay_font_label">Yazı Tipi (Font)</label>
               <select id="overlayFontSelect" class="form-input">
@@ -1172,7 +1153,6 @@
               </select>
             </div>
 
-            <div class="settings-section-title" data-i18n="overlay_section_colors">Renkler</div>
             <div class="form-group overlay-config-group">
               <label data-i18n="overlay_presets_label">Hazır Temalar</label>
               <div class="overlay-theme-presets" id="overlayThemePresets"></div>
@@ -1202,26 +1182,13 @@
               </button>
             </div>
 
-            <div class="settings-section-title" data-i18n="overlay_section_content">İçerik</div>
-            <div class="form-group overlay-config-group">
-              <label data-i18n="overlay_timer_mode_label">Sayaç Modu</label>
-              <div class="overlay-seg-control" id="overlayTimerModeGroup">
-                <button type="button" class="overlay-seg-btn active" data-timer-mode="session" data-i18n="overlay_timer_session">Mevcut Oturum</button>
-                <button type="button" class="overlay-seg-btn" data-timer-mode="total" data-i18n="overlay_timer_total">Toplam Süre</button>
-              </div>
-              <p class="setting-hint" data-i18n="overlay_timer_mode_hint">Mevcut Oturum sadece bu oturumu, Toplam Süre ise seçili oyun/DLC'nin tüm süresine eklenen toplamı gösterir.</p>
-            </div>
-            <div class="form-group overlay-config-group">
-              <label class="checkbox-label">
-                <input type="checkbox" id="overlayShowStatusTextCheckbox" checked />
-                <span data-i18n="overlay_show_status_label">Durum etiketini göster (DEVAM / DURAKLATILDI)</span>
-              </label>
-            </div>
-            <div class="form-group overlay-config-group">
-              <label class="checkbox-label">
-                <input type="checkbox" id="overlayShowGameNameCheckbox" checked />
-                <span data-i18n="overlay_show_game_label">Oyun adını göster</span>
-              </label>
+            <div class="overlay-info-tip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+              </svg>
+              <span data-i18n="overlay_fullscreen_tip">Tam ekran oyunlarda HUD'un üstte kalması için oyunun görüntü modunu <strong>Çerçevesiz Tam Ekran (Borderless Windowed)</strong> olarak ayarlamanız önerilir.</span>
             </div>
           </div>
         </div><!-- /settingsPaneOverlay -->
@@ -1316,30 +1283,34 @@
         </div><!-- /settingsPaneBackup -->
       </div>
 
-      <div class="settings-reset-tip" id="settingsResetTip" data-i18n="settings_single_reset_hint">İpucu: Tek bir ayarı sıfırlamak için üzerine sağ tıkla (kaydırıcılarda çift tık da çalışır).</div>
-
-      <div class="modal-actions">
-        <button type="button" class="btn-check-update overlay-reset-btn hidden" id="resetOverlaySettingsBtn">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
-            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
-            <path d="M3 3v5h5"></path>
-          </svg>
-          <span data-i18n="overlay_reset_btn">Arayüz Ayarlarını Sıfırla</span>
-        </button>
-        <button class="btn-modal-cancel" id="settingsCancel" data-i18n="cancel">Vazgeç</button>
-        <button class="btn-modal-confirm" id="settingsSave" data-i18n="save">Kaydet</button>
-        <button type="button" class="btn-modal-confirm hidden" id="settingsOverlayCloseBtn" data-i18n="session_note_close_btn">Kapat</button>
+      <div class="settings-footer-bar">
+        <div class="settings-footer-left">
+          <button type="button" class="btn-check-update overlay-reset-btn hidden" id="resetOverlaySettingsBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+            <span data-i18n="overlay_reset_btn">Arayüz Ayarlarını Sıfırla</span>
+          </button>
+          <div class="settings-reset-tip" id="settingsResetTip" data-i18n="settings_single_reset_hint">İpucu: Tek bir ayarı sıfırlamak için üzerine sağ tıkla (kaydırıcılarda çift tık da çalışır).</div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn-modal-cancel" id="settingsCancel" data-i18n="cancel">Vazgeç</button>
+          <button class="btn-modal-confirm" id="settingsSave" data-i18n="save">Kaydet</button>
+          <button type="button" class="btn-modal-confirm hidden" id="settingsOverlayCloseBtn" data-i18n="session_note_close_btn">Kapat</button>
+        </div>
       </div>
+      </div><!-- /settings-main -->
     </div>
   </div>
 
 
   <!-- ===== ADD GAME MODAL ===== -->
   <div class="overlay" id="addGameOverlay">
-    <div class="modal-box">
+    <div class="modal-box add-game-modal-box">
       <div class="modal-header">
-        <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" style="color: var(--accent);">
+        <h3 class="modal-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
             <rect x="2" y="6" width="20" height="12" rx="3" ry="3"></rect>
             <line x1="6" y1="12" x2="10" y2="12"></line>
             <line x1="8" y1="10" x2="8" y2="14"></line>
@@ -1351,76 +1322,79 @@
         <button class="modal-close" id="addGameClose" data-i18n-title="cancel">✕</button>
       </div>
 
-      <div class="modal-body">
-        <div class="form-group">
-          <label data-i18n="game_name_label">Oyun Adı</label>
-          <input type="text" id="newGameName" class="form-input" placeholder="Örn: Resident Evil 2" maxlength="50" data-i18n-placeholder="game_name_placeholder" />
-        </div>
-
-        <!-- HLTB Match Section in Add Game Modal -->
-        <div class="form-group" id="newGameHltbGroup" style="margin-top: 14px; display: none;">
-          <div class="hltb-section-header">
-            <label class="hltb-section-label">
-              <span data-i18n="hltb_match_optional">HowLongToBeat Eşleştirmesi (Opsiyonel)</span>
-            </label>
-            <span id="newGameHltbStatus" class="hltb-match-badge" style="display: none;"></span>
-          </div>
-          <div id="newGameHltbResults" class="scan-list hltb-add-results" style="max-height: 148px; overflow-y: auto;">
-            <!-- Dynamic HLTB candidates -->
-          </div>
-        </div>
-
-        <!-- Tabs -->
-        <div class="tabs">
-          <button class="tab active" data-tab="manual" id="tabManualBtn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" style="margin: 0;">
-              <polyline points="4 17 10 11 4 5"></polyline>
-              <line x1="12" y1="19" x2="20" y2="19"></line>
-            </svg>
-            <span data-i18n="tab_manual">Manuel EXE</span>
-          </button>
-          <button class="tab" data-tab="scan" id="tabScanBtn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" style="margin: 0;">
-              <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
-            </svg>
-            <span data-i18n="tab_scan">Şu An Açık</span>
-          </button>
-        </div>
-
-        <!-- Manual Tab -->
-        <div class="tab-pane" id="paneManual">
+      <div class="modal-body add-game-split">
+        <div class="add-game-left">
           <div class="form-group">
-            <label data-i18n="process_name_label">Process Adı (.exe)</label>
-            <div style="display: flex; gap: 8px;">
-              <input type="text" id="newGameExe" class="form-input" placeholder="Örn: re2.exe, Minecraft.exe" data-i18n-placeholder="process_name_placeholder" style="flex: 1;" />
-              <button type="button" class="btn-scan" id="newGameExeBrowseBtn" style="margin-top: 0; width: auto; white-space: nowrap; padding: 0 16px; margin-bottom: 0;" data-tooltip-key="tt_browse_exe">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" style="margin: 0;">
-                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-                </svg>
-              </button>
+            <label data-i18n="game_name_label">Oyun Adı</label>
+            <input type="text" id="newGameName" class="form-input" placeholder="Örn: Resident Evil 2" maxlength="50" data-i18n-placeholder="game_name_placeholder" />
+          </div>
+
+          <!-- Tabs -->
+          <div class="tabs">
+            <button class="tab active" data-tab="manual" id="tabManualBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" style="margin: 0;">
+                <polyline points="4 17 10 11 4 5"></polyline>
+                <line x1="12" y1="19" x2="20" y2="19"></line>
+              </svg>
+              <span data-i18n="tab_manual">Manuel EXE</span>
+            </button>
+            <button class="tab" data-tab="scan" id="tabScanBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" style="margin: 0;">
+                <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
+              </svg>
+              <span data-i18n="tab_scan">Şu An Açık</span>
+            </button>
+          </div>
+
+          <!-- Manual Tab -->
+          <div class="tab-pane" id="paneManual">
+            <div class="form-group">
+              <label data-i18n="process_name_label">Process Adı (.exe)</label>
+              <div style="display: flex; gap: 8px;">
+                <input type="text" id="newGameExe" class="form-input" placeholder="Örn: re2.exe, Minecraft.exe" data-i18n-placeholder="process_name_placeholder" style="flex: 1;" />
+                <button type="button" class="btn-scan" id="newGameExeBrowseBtn" style="margin-top: 0; width: auto; white-space: nowrap; padding: 0 16px; margin-bottom: 0;" data-tooltip-key="tt_browse_exe">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" style="margin: 0;">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Scan Tab -->
+          <div class="tab-pane hidden" id="paneScan">
+            <button class="btn-scan" id="scanBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
+                <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
+                <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
+                <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
+                <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
+                <line x1="7" y1="12" x2="17" y2="12"></line>
+              </svg>
+              <span data-i18n="scan_btn_idle">Çalışan Processleri Tara</span>
+            </button>
+            <div class="scan-list" id="scanList">
+              <p class="scan-hint" data-i18n="scan_hint">Taramak için butona bas</p>
             </div>
           </div>
         </div>
 
-        <!-- Scan Tab -->
-        <div class="tab-pane hidden" id="paneScan">
-          <button class="btn-scan" id="scanBtn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
-              <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
-              <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
-              <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
-              <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
-              <line x1="7" y1="12" x2="17" y2="12"></line>
-            </svg>
-            <span data-i18n="scan_btn_idle">Çalışan Processleri Tara</span>
-          </button>
-          <div class="scan-list" id="scanList">
-            <p class="scan-hint" data-i18n="scan_hint">Taramak için butona bas</p>
+        <div class="add-game-right">
+          <div class="add-game-hltb-head">
+            <span class="add-game-hltb-title">HowLongToBeat</span>
+            <span id="newGameHltbStatus" class="hltb-match-badge" style="display: none;"></span>
+          </div>
+          <!-- HLTB Match Section in Add Game Modal -->
+          <div class="form-group add-game-hltb-group" id="newGameHltbGroup" style="display: none;">
+            <div id="newGameHltbResults" class="scan-list hltb-add-results">
+              <!-- Dynamic HLTB candidates -->
+            </div>
+          </div>
+          <div class="add-game-hltb-empty" id="newGameHltbEmpty">
+            <p class="setting-hint" data-i18n="hltb_match_optional">HowLongToBeat Eşleştirmesi (Opsiyonel)</p>
           </div>
         </div>
       </div>
-
-      <div class="settings-reset-tip" data-i18n="settings_single_reset_hint">İpucu: Tek bir ayarı sıfırlamak için üzerine sağ tıkla (kaydırıcılarda çift tık da çalışır).</div>
 
       <div class="modal-actions">
         <button class="btn-modal-cancel" id="addGameCancel" data-i18n="cancel">İptal</button>
@@ -1431,10 +1405,10 @@
 
   <!-- ===== ADD SESSION MODAL ===== -->
   <div class="overlay" id="addSessionOverlay">
-    <div class="modal-box">
+    <div class="modal-box add-session-modal-box">
       <div class="modal-header">
-        <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" style="color: var(--accent);">
+        <h3 class="modal-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
             <circle cx="12" cy="12" r="10"></circle>
             <polyline points="12 6 12 12 16 14"></polyline>
           </svg>
@@ -1445,8 +1419,8 @@
 
       <div class="modal-body" style="overflow: visible;">
         <div class="form-group" style="position: relative;">
-          <div style="display: flex; gap: 8px;">
-            <div style="flex: 1; position: relative;">
+          <div class="session-datetime-grid">
+            <div style="position: relative;">
               <label data-i18n="session_date_label">Tarih</label>
               <div class="date-input-wrapper">
                 <input type="text" id="newSessionDate" class="form-input" placeholder="YYYY-MM-DD" style="cursor: text;" />
@@ -1473,7 +1447,7 @@
                 </div>
               </div>
             </div>
-            <div style="flex: 1; position: relative;">
+            <div style="position: relative;">
               <label data-i18n="session_time_label">Saat</label>
               <div class="time-input-wrapper">
                 <input type="text" id="newSessionTime" class="form-input" readonly placeholder="HH:MM" style="cursor: pointer;" />
@@ -1497,37 +1471,44 @@
 
         <div class="form-group">
           <label data-i18n="session_duration_label">Oyun Süresi</label>
-          <div style="display: flex; gap: 8px;">
-            <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
-              <span class="input-sub-label" data-i18n="duration_hours_placeholder">Saat</span>
+          <div class="session-duration-grid">
+            <div class="session-dur-unit">
               <div class="stepper">
-                <input type="number" id="newSessionHours" class="stepper-input" placeholder="0" min="0" max="999" />
+                <input type="number" id="newSessionHours" class="stepper-input" placeholder="00" min="0" max="999" />
+                <span class="input-sub-label" data-i18n="duration_hours_placeholder">Saat</span>
                 <div class="stepper-controls">
                   <button type="button" class="stepper-btn btn-plus">▲</button>
                   <button type="button" class="stepper-btn btn-minus">▼</button>
                 </div>
               </div>
             </div>
-            <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
-              <span class="input-sub-label" data-i18n="duration_minutes_placeholder">Dakika</span>
+            <div class="session-dur-unit">
               <div class="stepper">
-                <input type="number" id="newSessionMinutes" class="stepper-input" placeholder="0" min="0" max="59" />
+                <input type="number" id="newSessionMinutes" class="stepper-input" placeholder="00" min="0" max="59" />
+                <span class="input-sub-label" data-i18n="duration_minutes_placeholder">Dakika</span>
                 <div class="stepper-controls">
                   <button type="button" class="stepper-btn btn-plus">▲</button>
                   <button type="button" class="stepper-btn btn-minus">▼</button>
                 </div>
               </div>
             </div>
-            <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
-              <span class="input-sub-label" data-i18n="duration_seconds_placeholder">Saniye</span>
+            <div class="session-dur-unit">
               <div class="stepper">
-                <input type="number" id="newSessionSeconds" class="stepper-input" placeholder="0" min="0" max="59" />
+                <input type="number" id="newSessionSeconds" class="stepper-input" placeholder="00" min="0" max="59" />
+                <span class="input-sub-label" data-i18n="duration_seconds_placeholder">Saniye</span>
                 <div class="stepper-controls">
                   <button type="button" class="stepper-btn btn-plus">▲</button>
                   <button type="button" class="stepper-btn btn-minus">▼</button>
                 </div>
               </div>
             </div>
+          </div>
+          <div class="session-timeline-bar" id="sessionTimelineBar" aria-hidden="true">
+            <span class="session-tl-time" id="sessionTimelineStart">--:--</span>
+            <span class="session-tl-dot"></span>
+            <span class="session-tl-line"></span>
+            <span class="session-tl-dot"></span>
+            <span class="session-tl-time" id="sessionTimelineEnd">--:--</span>
           </div>
         </div>
 
@@ -1548,8 +1529,6 @@
         </div>
       </div>
 
-      <div class="settings-reset-tip" data-i18n="settings_single_reset_hint">İpucu: Tek bir ayarı sıfırlamak için üzerine sağ tıkla (kaydırıcılarda çift tık da çalışır).</div>
-
       <div class="modal-actions">
         <button class="btn-modal-cancel" id="addSessionCancel" data-i18n="cancel">İptal</button>
         <button class="btn-modal-confirm" id="addSessionConfirm" data-i18n="add">Ekle</button>
@@ -1560,8 +1539,8 @@
   <!-- ===== GENERIC CONFIRM MODAL ===== -->
   <div class="overlay modal-dialog-overlay" id="confirmOverlay">
     <div class="modal-box modal-dialog-box" id="confirmModalBox">
-      <div class="dialog-glow-ambient" id="confirmGlowAmbient"></div>
-      <div class="dialog-accent-bar" id="confirmAccentBar"></div>
+      <div hidden id="confirmGlowAmbient"></div>
+      <div hidden id="confirmAccentBar"></div>
       <div class="dialog-icon-wrapper" id="confirmIconWrapper">
         <div class="dialog-icon-badge" id="confirmIcon">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -1585,8 +1564,6 @@
   <!-- ===== QUICK SESSION NOTE MODAL ===== -->
   <div class="overlay modal-dialog-overlay" id="sessionNoteOverlay">
     <div class="modal-box modal-dialog-box prompt-dialog-box session-note-dialog-box">
-      <div class="dialog-glow-ambient"></div>
-      <div class="dialog-accent-bar"></div>
       <div class="dialog-icon-wrapper">
         <div class="dialog-icon-badge badge-accent">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -1602,13 +1579,13 @@
         <div class="session-notes-modal-list" id="sessionNotesModalList"></div>
         <div class="form-group dialog-input-group" style="margin-top: 14px; text-align: left;">
           <div class="session-note-label-row">
-            <label id="sessionNoteInputLabel" for="sessionNoteInput" style="font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 0; font-weight: 600;" data-i18n="session_note_add_label">Yeni Not Ekle</label>
+            <label id="sessionNoteInputLabel" for="sessionNoteInput" data-i18n="session_note_add_label">Yeni Not Ekle</label>
             <span class="session-note-counter" id="sessionNoteCounter">0 / 300</span>
           </div>
           <textarea id="sessionNoteInput" class="form-input session-note-textarea" rows="3" maxlength="300" placeholder="Bu oturum hakkında kısa bir not ekle..." data-i18n-placeholder="session_note_placeholder" style="margin-top: 6px;"></textarea>
         </div>
       </div>
-      <div class="dialog-actions modal-actions" style="margin-top: 18px;">
+      <div class="dialog-actions modal-actions">
         <button class="dialog-btn dialog-btn-cancel dialog-btn-danger-subtle btn-modal-cancel" id="sessionNoteClear" style="margin-right: auto; display: none;" data-i18n="session_note_clear">Tümünü Sil</button>
         <button class="dialog-btn dialog-btn-cancel btn-modal-cancel" id="sessionNoteCancel" data-i18n="session_note_close_btn">Kapat</button>
         <button class="dialog-btn dialog-btn-confirm btn-modal-confirm" id="sessionNoteSave" data-i18n="session_note_add_btn">Not Ekle</button>
@@ -1619,8 +1596,6 @@
   <!-- ===== ACCENT COLOR WHEEL PICKER MODAL ===== -->
   <div class="overlay color-picker-overlay" id="colorPickerOverlay">
     <div class="modal-box modal-dialog-box color-picker-box" id="colorPickerBox">
-      <div class="dialog-glow-ambient"></div>
-      <div class="dialog-accent-bar"></div>
       <div class="color-picker-header" id="colorPickerHeader">
         <div class="color-picker-header-left">
           <div class="color-picker-icon-badge">
@@ -1696,8 +1671,6 @@
   <!-- ===== GENERIC PROMPT MODAL ===== -->
   <div class="overlay modal-dialog-overlay" id="promptOverlay">
     <div class="modal-box modal-dialog-box prompt-dialog-box" id="promptModalBox">
-      <div class="dialog-glow-ambient"></div>
-      <div class="dialog-accent-bar"></div>
       <div class="dialog-icon-wrapper">
         <div class="dialog-icon-badge badge-accent">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -1709,11 +1682,11 @@
       <div class="dialog-content">
         <h3 class="dialog-title" id="promptTitle">Yeniden Adlandır</h3>
         <div class="form-group dialog-input-group" style="margin-top: 14px; text-align: left;">
-          <label id="promptLabel" style="font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 6px; font-weight: 600;">Yeni adı girin:</label>
+          <label id="promptLabel">Yeni adı girin:</label>
           <input type="text" id="promptInput" class="form-input" placeholder="" maxlength="50" style="margin-top: 4px;" autocomplete="off" spellcheck="false" />
         </div>
       </div>
-      <div class="dialog-actions modal-actions" style="margin-top: 18px;">
+      <div class="dialog-actions modal-actions">
         <button class="dialog-btn dialog-btn-cancel btn-modal-cancel" id="promptReset" style="margin-right: auto; display: none;" data-i18n="reset_name">İsmi Sıfırla</button>
         <button class="dialog-btn dialog-btn-cancel btn-modal-cancel" id="promptCancel" data-i18n="cancel">İptal</button>
         <button class="dialog-btn dialog-btn-confirm btn-modal-confirm" id="promptOk" data-i18n="save">Kaydet</button>
@@ -1761,8 +1734,8 @@
   <div class="overlay" id="addDlcOverlay">
     <div class="modal-box">
       <div class="modal-header">
-        <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" style="color: var(--accent);">
+        <h3 class="modal-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
             <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
             <polyline points="2 17 12 22 22 17"></polyline>
             <polyline points="2 12 12 17 22 12"></polyline>
@@ -1841,7 +1814,7 @@
   <!-- CUSTOM CONTEXT MENU -->
   <div id="gameContextMenu" class="custom-context-menu hidden">
     <div class="context-menu-item" data-action="launch">
-      <div class="icon-wrapper glass-blue">
+      <div class="icon-wrapper">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polygon points="5 3 19 12 5 21 5 3"></polygon>
         </svg>
@@ -1849,7 +1822,7 @@
       <span class="menu-label" data-i18n="menu_launch">Oyunu Başlat</span>
     </div>
     <div class="context-menu-item" data-action="open-location">
-      <div class="icon-wrapper glass-amber">
+      <div class="icon-wrapper">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
         </svg>
@@ -1858,7 +1831,7 @@
     </div>
     <div class="context-menu-separator"></div>
     <div class="context-menu-item" data-action="change-icon">
-      <div class="icon-wrapper glass-purple">
+      <div class="icon-wrapper">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 14.7255 3.09032 17.1962 4.85857 19C5.35249 19.5 5.25301 20.3 4.75 20.75C3.75 21.65 4.5 22 5.5 22H12Z"></path>
           <circle cx="7.5" cy="10.5" r="1" fill="currentColor"></circle>
@@ -1870,7 +1843,7 @@
       <span class="menu-label" data-i18n="menu_change_icon">Özel Simge Seç...</span>
     </div>
     <div class="context-menu-item" data-action="reset-icon">
-      <div class="icon-wrapper glass-gray">
+      <div class="icon-wrapper">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
         </svg>
@@ -1878,7 +1851,7 @@
       <span class="menu-label" data-i18n="menu_reset_icon">Simgeyi Sıfırla</span>
     </div>
     <div class="context-menu-item" data-action="change-color">
-      <div class="icon-wrapper glass-teal">
+      <div class="icon-wrapper">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10zM12 6v12M6 12h12"></path>
         </svg>
@@ -1887,7 +1860,7 @@
     </div>
     <div class="context-menu-separator"></div>
     <div class="context-menu-item" data-action="rename">
-      <div class="icon-wrapper glass-green">
+      <div class="icon-wrapper">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
           <path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
@@ -1897,7 +1870,7 @@
     </div>
 
     <div class="context-menu-item" data-action="clear-sessions">
-      <div class="icon-wrapper glass-orange">
+      <div class="icon-wrapper">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="10"></circle>
           <polyline points="12 6 12 12 16 14"></polyline>
@@ -1908,7 +1881,7 @@
       <span class="menu-label" data-i18n="menu_clear_sessions">Oturum Geçmişini Temizle</span>
     </div>
     <div class="context-menu-item data-danger" data-action="delete">
-      <div class="icon-wrapper glass-red">
+      <div class="icon-wrapper">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="3 6 5 6 21 6"></polyline>
           <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
@@ -1923,7 +1896,7 @@
   <!-- SETTING RESET CONTEXT MENU -->
   <div id="settingResetContextMenu" class="custom-context-menu setting-reset-menu hidden">
     <div class="context-menu-item" id="settingResetMenuItem">
-      <div class="icon-wrapper glass-teal">
+      <div class="icon-wrapper">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
           <path d="M3 3v5h5"></path>

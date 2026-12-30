@@ -49,13 +49,13 @@ const OVERLAY_PRESET_LABELS = {
 
 const APP_THEME_PRESET_LABELS = {
   'neon-mint':        { tr: 'Neon Mint',        en: 'Neon Mint' },
-  'one-dark-pro':     { tr: 'One Dark Pro',     en: 'One Dark Pro' },
-  'dracula':          { tr: 'Dracula',          en: 'Dracula' },
-  'tokyo-night':      { tr: 'Tokyo Night',      en: 'Tokyo Night' },
-  'monokai-pro':      { tr: 'Monokai Pro',      en: 'Monokai Pro' },
-  'nord':             { tr: 'Nord',             en: 'Nord' },
-  'catppuccin-mocha': { tr: 'Catppuccin Mocha', en: 'Catppuccin Mocha' },
-  'github-dark':      { tr: 'GitHub Dark',      en: 'GitHub Dark' }
+  'recast': { tr: 'Recast', en: 'Recast' },
+  'split-time': { tr: 'Ara Zaman', en: 'Split Time' },
+  'redline': { tr: 'Kırmızı Hat', en: 'Redline' },
+  'ice-core': { tr: 'Buz Çekirdeği', en: 'Ice Core' },
+  'jade-run': { tr: 'Yeşim Rotası', en: 'Jade Run' },
+  'bronze-age': { tr: 'Tunç Çağı', en: 'Bronze Age' },
+  'day-shift': { tr: 'Gündüz', en: 'Day Shift' }
 };
 
 let appThemeCustomOpen = false;
@@ -75,26 +75,85 @@ function renderAppThemePresets() {
   if (!container || typeof APP_THEME_PRESETS === 'undefined') return;
   const lang = settings.lang || 'tr';
   const cur = typeof normalizeAppTheme === 'function' ? normalizeAppTheme(settings.theme) : (settings.theme || {});
-  container.innerHTML = '';
+  const themeKey = [cur.bg, cur.accent, cur.glow].join('|');
+  const changed = container.dataset.themeKey && container.dataset.themeKey !== themeKey;
+  container.dataset.themeKey = themeKey;
+  const restoreFocus = container.contains(document.activeElement);
+  container.replaceChildren();
 
   let activeLabel = lang === 'tr' ? 'Özel' : 'Custom';
+  const matched = APP_THEME_PRESETS.find(
+    p => cur.accent === p.accent && cur.bg === p.bg && cur.glow === p.glow
+  );
+  if (matched) {
+    activeLabel = (APP_THEME_PRESET_LABELS[matched.id] && APP_THEME_PRESET_LABELS[matched.id][lang]) || matched.id;
+  }
+
+  // A4 Live Preview Stage
+  const stage = document.createElement('div');
+  stage.className = 'app-theme-live-stage';
+  if (changed) stage.classList.add('theme-changed');
+  stage.style.setProperty('--tc-bg', cur.bg);
+  stage.style.setProperty('--tc-accent', cur.accent);
+  stage.style.setProperty('--tc-glow', cur.glow);
+  const { colors: curColors } = appThemeSurfaces(cur.bg);
+  stage.style.setProperty('--tc-text', curColors.text);
+  stage.style.setProperty('--tc-border', curColors.border);
+
+  const eyebrow = lang === 'tr' ? 'ETKİN TEMA' : 'ACTIVE THEME';
+  let wavePaths = '';
+  for (let i = 0; i < 12; i++) {
+    const y0 = 104 - i * 4.2;
+    const cy1 = 122 - i * 7.5;
+    const cy2 = 10 + i * 2.2;
+    const y1 = 18 + i * 5.2;
+    const op = (0.18 + (i / 11) * 0.62).toFixed(2);
+    wavePaths += `<path d="M 0 ${y0.toFixed(1)} C 110 ${cy1.toFixed(1)}, 200 ${cy2.toFixed(1)}, 340 ${y1.toFixed(1)}" stroke="url(#appThemeWaveGrad)" stroke-opacity="${op}" />`;
+  }
+  stage.innerHTML = `
+    <div class="app-theme-live-meta">
+      <small>${eyebrow}</small>
+      <strong>${activeLabel}</strong>
+    </div>
+    <svg class="app-theme-live-wave" viewBox="0 0 340 120" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="appThemeWaveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="var(--tc-accent)" />
+          <stop offset="100%" stop-color="var(--tc-glow)" />
+        </linearGradient>
+      </defs>
+      <g fill="none" stroke-width="1.25">${wavePaths}</g>
+    </svg>`;
+  container.appendChild(stage);
+
+  // A4 Swatch Rail
+  const rail = document.createElement('div');
+  rail.className = 'app-theme-rail';
 
   for (const preset of APP_THEME_PRESETS) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'dock-theme-orb';
+    btn.className = 'app-theme-rail-item';
     btn.dataset.appPresetId = preset.id;
     const label = (APP_THEME_PRESET_LABELS[preset.id] && APP_THEME_PRESET_LABELS[preset.id][lang]) || preset.id;
     btn.dataset.tooltip = label;
     btn.setAttribute('aria-label', label);
 
     const active = cur.accent === preset.accent && cur.bg === preset.bg && cur.glow === preset.glow;
-    if (active) activeLabel = label;
     btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
     btn.style.setProperty('--tc-accent', preset.accent);
     btn.style.setProperty('--tc-glow', preset.glow);
-
-    btn.innerHTML = `<svg class="dock-orb-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+    btn.style.setProperty('--tc-bg', preset.bg);
+    btn.innerHTML = `
+      <span class="app-theme-rail-name"></span>
+      <span class="app-theme-rail-bar" aria-hidden="true">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m3 8.5 3.2 3.2 6.8-6.8"/>
+        </svg>
+      </span>
+      <span class="app-theme-rail-notch" aria-hidden="true"></span>`;
+    btn.querySelector('.app-theme-rail-name').textContent = label;
 
     btn.addEventListener('click', () => {
       settings.theme = normalizeAppTheme({
@@ -107,9 +166,11 @@ function renderAppThemePresets() {
       syncAppThemeColorInputs();
       saveSettings();
     });
-    container.appendChild(btn);
+    rail.appendChild(btn);
   }
+  container.appendChild(rail);
 
+  if (restoreFocus) container.querySelector('.active')?.focus({ preventScroll: true });
   const labelEl = $('appThemeActiveLabel');
   if (labelEl) labelEl.textContent = activeLabel;
   syncAppThemeDrawerState();
@@ -657,16 +718,24 @@ async function populateDisplaySelect() {
 }
 
 function switchSettingsTab(tab) {
+  const previousTab = activeSettingsTab;
   activeSettingsTab = (tab === 'overlay' || tab === 'backup') ? tab : 'general';
+  const order = ['general', 'overlay', 'backup'];
+  const panes = [$('settingsPaneGeneral'), $('settingsPaneOverlay'), $('settingsPaneBackup')];
+  const index = order.indexOf(activeSettingsTab);
+  panes.forEach((pane, i) => {
+    if (!pane) return;
+    if (i === index && previousTab !== activeSettingsTab) {
+      pane.style.setProperty('--enter-y', index < order.indexOf(previousTab) ? '-6px' : '6px');
+    }
+    pane.classList.toggle('hidden', i !== index);
+  });
   const isGeneral = activeSettingsTab === 'general';
   const isOverlay = activeSettingsTab === 'overlay';
   const isBackup = activeSettingsTab === 'backup';
   $('settingsTabGeneral')?.classList.toggle('active', isGeneral);
   $('settingsTabOverlay')?.classList.toggle('active', isOverlay);
   $('settingsTabBackup')?.classList.toggle('active', isBackup);
-  $('settingsPaneGeneral')?.classList.toggle('hidden', !isGeneral);
-  $('settingsPaneOverlay')?.classList.toggle('hidden', !isOverlay);
-  $('settingsPaneBackup')?.classList.toggle('hidden', !isBackup);
   $('settingsResetTip')?.classList.toggle('hidden', isBackup);
   $('resetOverlaySettingsBtn')?.classList.toggle('hidden', !isOverlay);
   $('settingsOverlayCloseBtn')?.classList.toggle('hidden', isGeneral);
@@ -799,25 +868,26 @@ minSessionSliderEl.addEventListener('input', () => {
   minSessionValEl.textContent = fmtMinSessionSec(parseInt(minSessionSliderEl.value));
 });
 
-function makeValEditable(valEl, sliderEl, maxVal, formatter = fmtSec) {
-  if (valEl.querySelector('input')) return;
-  const currentVal = parseInt(sliderEl.value);
+function makeValEditable(valEl, sliderEl, maxVal, formatter = fmtSec, minVal = null) {
+  if (!valEl || !sliderEl || sliderEl.disabled || valEl.querySelector('input')) return;
+  const resolvedMin = Number.isFinite(minVal) ? minVal : (parseInt(sliderEl.min, 10) || 0);
+  const currentVal = parseInt(sliderEl.value, 10);
   valEl.style.borderBottom = 'none';
   const oldText = valEl.textContent;
   valEl.textContent = '';
   const input = document.createElement('input');
   input.type = 'number';
   input.className = 'setting-num-input';
-  input.min = 0;
+  input.min = resolvedMin;
   input.max = maxVal;
-  input.value = currentVal;
+  input.value = Number.isFinite(currentVal) ? currentVal : resolvedMin;
   valEl.appendChild(input);
   input.focus();
   input.select();
   function saveEdit() {
     input.removeEventListener('blur', saveEdit);
-    let newVal = parseInt(input.value);
-    if (isNaN(newVal) || newVal < 0) newVal = 0;
+    let newVal = parseInt(input.value, 10);
+    if (isNaN(newVal) || newVal < resolvedMin) newVal = resolvedMin;
     else if (newVal > maxVal) newVal = maxVal;
     isManualChange = true;
     sliderEl.value = newVal;
@@ -831,6 +901,7 @@ function makeValEditable(valEl, sliderEl, maxVal, formatter = fmtSec) {
   input.addEventListener('keydown', e => {
     if (e.key === 'Enter') saveEdit();
     else if (e.key === 'Escape') {
+      input.removeEventListener('blur', saveEdit);
       valEl.innerHTML = '';
       valEl.textContent = oldText;
       valEl.style.borderBottom = '';
@@ -841,11 +912,12 @@ function makeValEditable(valEl, sliderEl, maxVal, formatter = fmtSec) {
   input.addEventListener('wheel', e => {
     e.preventDefault();
     const step = 1;
-    let val = parseInt(input.value) || 0;
+    let val = parseInt(input.value, 10);
+    if (isNaN(val)) val = resolvedMin;
     if (e.deltaY < 0) {
       val = Math.min(maxVal, val + step);
     } else if (e.deltaY > 0) {
-      val = Math.max(0, val - step);
+      val = Math.max(resolvedMin, val - step);
     }
     input.value = val;
   }, { passive: false });
@@ -872,6 +944,22 @@ altTabValEl.addEventListener('click', () => {
   makeValEditable(altTabValEl, altTabSliderEl, 600, fmtAltTabSec);
 });
 minSessionValEl.addEventListener('click', () => makeValEditable(minSessionValEl, minSessionSliderEl, 600, fmtMinSessionSec));
+
+const overlayEditableSliders = [
+  ['overlayScaleVal', 'overlayScaleSlider', 60, 200, v => `${v}%`],
+  ['overlayOpacityVal', 'overlayOpacitySlider', 20, 100, v => `${v}%`],
+  ['overlayBgOpacityVal', 'overlayBgOpacitySlider', 0, 100, v => `${v}%`],
+  ['overlayOffsetXVal', 'overlayOffsetXSlider', 0, 300, v => `${v}px`],
+  ['overlayOffsetYVal', 'overlayOffsetYSlider', 0, 300, v => `${v}px`]
+];
+for (const [valId, sliderId, minVal, maxVal, fmt] of overlayEditableSliders) {
+  const vEl = $(valId);
+  const sEl = $(sliderId);
+  if (sEl) bindSliderKeyboardPrecision(sEl);
+  if (vEl && sEl) {
+    vEl.addEventListener('click', () => makeValEditable(vEl, sEl, maxVal, fmt, minVal));
+  }
+}
 
 $('globalSettingsBtn').addEventListener('click', () => openSettingsModal('general'));
 $('settingsClose').addEventListener('click',  () => closeSettingsModal(false));

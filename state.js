@@ -25,13 +25,13 @@ const PALETTE = [
 
 const APP_THEME_PRESETS = [
   { id: 'neon-mint',        accent: '#00ffa3', bg: '#0c0e13', glow: '#7b4dff' },
-  { id: 'one-dark-pro',     accent: '#61afef', bg: '#21252b', glow: '#c678dd' },
-  { id: 'dracula',          accent: '#bd93f9', bg: '#1e1f29', glow: '#ff79c6' },
-  { id: 'tokyo-night',      accent: '#7aa2f7', bg: '#16161e', glow: '#bb9af7' },
-  { id: 'monokai-pro',      accent: '#ffd866', bg: '#221f22', glow: '#ff6188' },
-  { id: 'nord',             accent: '#88c0d0', bg: '#242933', glow: '#81a1c1' },
-  { id: 'catppuccin-mocha', accent: '#f5c2e7', bg: '#181825', glow: '#cba6f7' },
-  { id: 'github-dark',      accent: '#58a6ff', bg: '#0d1117', glow: '#3fb950' }
+  { id: 'recast', accent: '#a78bfa', bg: '#10121a', glow: '#638aff' },
+  { id: 'split-time', accent: '#ffb642', bg: '#141210', glow: '#ff652e' },
+  { id: 'redline', accent: '#ff687c', bg: '#170f15', glow: '#cc387b' },
+  { id: 'ice-core', accent: '#70d7ff', bg: '#101b28', glow: '#537aff' },
+  { id: 'jade-run', accent: '#83e6a2', bg: '#0c1b16', glow: '#27b6ac' },
+  { id: 'bronze-age', accent: '#efbc91', bg: '#211612', glow: '#cf7655' },
+  { id: 'day-shift', accent: '#174c91', bg: '#f7f3e9', glow: '#b45827' }
 ];
 
 const DEFAULT_APP_THEME = {
@@ -90,6 +90,32 @@ function _rgbToHslObj(r, g, b) {
   return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
 }
 
+function appThemeSurfaces(bg) {
+  const { r, g, b } = _hexToRgbObj(bg);
+  const bgHsl = _rgbToHslObj(r, g, b);
+  if (bgHsl.l < 50) {
+    return { mode: 'dark', colors: {
+      'titlebar-bg': `hsl(${bgHsl.h}, ${Math.min(100, bgHsl.s + 2)}%, ${Math.max(2, bgHsl.l + 1)}%)`,
+      's1': `hsl(${bgHsl.h}, ${Math.max(4, bgHsl.s - 2)}%, ${Math.min(95, bgHsl.l + 4)}%)`,
+      's2': `hsl(${bgHsl.h}, ${Math.max(4, bgHsl.s - 4)}%, ${Math.min(95, bgHsl.l + 8)}%)`,
+      's3': `hsl(${bgHsl.h}, ${Math.max(4, bgHsl.s - 6)}%, ${Math.min(95, bgHsl.l + 13)}%)`,
+      'border': `hsl(${bgHsl.h}, ${Math.max(4, bgHsl.s - 5)}%, ${Math.min(90, bgHsl.l + 16)}%)`,
+      'text': `hsl(${bgHsl.h}, 15%, 95%)`,
+      'muted': `hsl(${bgHsl.h}, 12%, 56%)`,
+    }};
+  } else {
+    return { mode: 'light', colors: {
+      'titlebar-bg': `hsl(${bgHsl.h}, ${Math.max(6, bgHsl.s)}%, ${Math.max(10, bgHsl.l - 4)}%)`,
+      's1': `hsl(${bgHsl.h}, ${Math.max(6, bgHsl.s - 2)}%, ${Math.max(10, bgHsl.l - 5)}%)`,
+      's2': `hsl(${bgHsl.h}, ${Math.max(6, bgHsl.s - 4)}%, ${Math.max(10, bgHsl.l - 9)}%)`,
+      's3': `hsl(${bgHsl.h}, ${Math.max(6, bgHsl.s - 5)}%, ${Math.max(10, bgHsl.l - 14)}%)`,
+      'border': `hsl(${bgHsl.h}, ${Math.max(6, bgHsl.s - 4)}%, ${Math.max(15, bgHsl.l - 18)}%)`,
+      'text': `hsl(${bgHsl.h}, 22%, 14%)`,
+      'muted': `hsl(${bgHsl.h}, 14%, 42%)`,
+    }};
+  }
+}
+
 function applyAppTheme(themeObj) {
   if (typeof document === 'undefined' || !document.documentElement) return;
   const t = normalizeAppTheme(themeObj || (settings && settings.theme));
@@ -97,8 +123,6 @@ function applyAppTheme(themeObj) {
 
   const accRgb = _hexToRgbObj(t.accent);
   const accHsl = _rgbToHslObj(accRgb.r, accRgb.g, accRgb.b);
-  const bgRgb = _hexToRgbObj(t.bg);
-  const bgHsl = _rgbToHslObj(bgRgb.r, bgRgb.g, bgRgb.b);
   const glowRgb = _hexToRgbObj(t.glow);
 
   root.style.setProperty('--accent', t.accent);
@@ -108,24 +132,10 @@ function applyAppTheme(themeObj) {
   root.style.setProperty('--glow2-rgb', `${glowRgb.r}, ${glowRgb.g}, ${glowRgb.b}`);
   root.style.setProperty('--bg', t.bg);
 
-  if (bgHsl.l < 50) {
-    root.dataset.themeMode = 'dark';
-    root.style.setProperty('--titlebar-bg', `hsl(${bgHsl.h}, ${Math.min(100, bgHsl.s + 2)}%, ${Math.max(2, bgHsl.l + 1)}%)`);
-    root.style.setProperty('--s1', `hsl(${bgHsl.h}, ${Math.max(4, bgHsl.s - 2)}%, ${Math.min(95, bgHsl.l + 4)}%)`);
-    root.style.setProperty('--s2', `hsl(${bgHsl.h}, ${Math.max(4, bgHsl.s - 4)}%, ${Math.min(95, bgHsl.l + 8)}%)`);
-    root.style.setProperty('--s3', `hsl(${bgHsl.h}, ${Math.max(4, bgHsl.s - 6)}%, ${Math.min(95, bgHsl.l + 13)}%)`);
-    root.style.setProperty('--border', `hsl(${bgHsl.h}, ${Math.max(4, bgHsl.s - 5)}%, ${Math.min(90, bgHsl.l + 16)}%)`);
-    root.style.setProperty('--text', `hsl(${bgHsl.h}, 15%, 95%)`);
-    root.style.setProperty('--muted', `hsl(${bgHsl.h}, 12%, 56%)`);
-  } else {
-    root.dataset.themeMode = 'light';
-    root.style.setProperty('--titlebar-bg', `hsl(${bgHsl.h}, ${Math.max(6, bgHsl.s)}%, ${Math.max(10, bgHsl.l - 4)}%)`);
-    root.style.setProperty('--s1', `hsl(${bgHsl.h}, ${Math.max(6, bgHsl.s - 2)}%, ${Math.max(10, bgHsl.l - 5)}%)`);
-    root.style.setProperty('--s2', `hsl(${bgHsl.h}, ${Math.max(6, bgHsl.s - 4)}%, ${Math.max(10, bgHsl.l - 9)}%)`);
-    root.style.setProperty('--s3', `hsl(${bgHsl.h}, ${Math.max(6, bgHsl.s - 5)}%, ${Math.max(10, bgHsl.l - 14)}%)`);
-    root.style.setProperty('--border', `hsl(${bgHsl.h}, ${Math.max(6, bgHsl.s - 4)}%, ${Math.max(15, bgHsl.l - 18)}%)`);
-    root.style.setProperty('--text', `hsl(${bgHsl.h}, 22%, 14%)`);
-    root.style.setProperty('--muted', `hsl(${bgHsl.h}, 14%, 42%)`);
+  const { mode, colors } = appThemeSurfaces(t.bg);
+  root.dataset.themeMode = mode;
+  for (const [name, value] of Object.entries(colors)) {
+    root.style.setProperty('--' + name, value);
   }
 
   if (typeof window !== 'undefined' && typeof window.refreshStatsPageIfOpen === 'function') {
