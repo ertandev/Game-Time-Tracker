@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, shell, dialog, powerMonitor, session, net, screen, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, shell, dialog, powerMonitor, session, net, screen, globalShortcut, clipboard } = require('electron');
 const path  = require('path');
 const { exec, execFile, spawn } = require('child_process');
 const { autoUpdater } = require('electron-updater');
@@ -747,6 +747,9 @@ ipcMain.handle('export-stats-png', async (_, payload = {}) => {
     themeMode = 'dark',
     bgColor = '#0c0e13',
     width = 1120,
+    height = 0,
+    posterMode = false,
+    copyToClipboard = false,
     defaultFileName = 'gametime-tracker-stats.png'
   } = payload;
 
@@ -754,18 +757,69 @@ ipcMain.handle('export-stats-png', async (_, payload = {}) => {
   let tempHtmlPath = null;
   try {
     const isTr = currentLang === 'tr';
-    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
-      title: isTr ? 'İstatistikleri PNG Olarak Kaydet' : 'Save Statistics as PNG',
-      defaultPath: defaultFileName,
-      filters: [{ name: 'PNG Image', extensions: ['png'] }]
-    });
-    if (canceled || !filePath) return { canceled: true };
+    let filePath = null;
+    if (!copyToClipboard) {
+      const res = await dialog.showSaveDialog(mainWindow, {
+        title: isTr ? 'İstatistikleri PNG Olarak Kaydet' : 'Save Statistics as PNG',
+        defaultPath: defaultFileName,
+        filters: [{ name: 'PNG Image', extensions: ['png'] }]
+      });
+      if (res.canceled || !res.filePath) return { canceled: true };
+      filePath = res.filePath;
+    }
 
     const { pathToFileURL } = require('url');
     const baseHref = pathToFileURL(__dirname).href.replace(/\/?$/, '/');
-    const captureW = Math.max(880, Math.min(1600, Math.round(Number(width) || 1120)));
+    const captureW = posterMode
+      ? Math.max(340, Math.min(2160, Math.round(Number(width) || 1360)))
+      : Math.max(880, Math.min(1600, Math.round(Number(width) || 1120)));
+    const posterH = posterMode
+      ? Math.max(425, Math.min(2700, Math.round(Number(height) || 1700)))
+      : 0;
+    const posterZoom = posterMode ? (captureW / 340) : 1;
 
-    const docHtml = `<!DOCTYPE html>
+    const docHtml = posterMode
+      ? `<!DOCTYPE html>
+<html lang="${isTr ? 'tr' : 'en'}" data-theme-mode="${themeMode === 'light' ? 'light' : 'dark'}" style="${String(rootStyle).replace(/"/g, '&quot;')}">
+<head>
+  <meta charset="UTF-8" />
+  <base href="${baseHref}" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    html, body {
+      width: 340px !important;
+      height: 425px !important;
+      min-height: 0 !important;
+      overflow: hidden !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      background: ${/^#[0-9a-fA-F]{6}$/.test(bgColor) ? bgColor : '#0c0e13'} !important;
+      display: block !important;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: geometricPrecision;
+    }
+    .export-shell {
+      width: 340px;
+      height: 425px;
+      overflow: hidden;
+      padding: 0;
+      margin: 0;
+    }
+    .export-shell > * {
+      border-radius: 0 !important;
+    }
+    .export-shell img {
+      image-rendering: high-quality;
+    }
+  </style>
+</head>
+<body>
+  <div class="export-shell">
+    ${html}
+  </div>
+</body>
+</html>`
+      : `<!DOCTYPE html>
 <html lang="${isTr ? 'tr' : 'en'}" data-theme-mode="${themeMode === 'light' ? 'light' : 'dark'}" style="${String(rootStyle).replace(/"/g, '&quot;')}">
 <head>
   <meta charset="UTF-8" />
@@ -868,7 +922,8 @@ ipcMain.handle('export-stats-png', async (_, payload = {}) => {
 
     exportWin = new BrowserWindow({
       width: captureW,
-      height: 900,
+      height: posterMode ? posterH : 900,
+      useContentSize: true,
       show: false,
       frame: false,
       backgroundColor: /^#[0-9a-fA-F]{6}$/.test(bgColor) ? bgColor : '#0c0e13',
@@ -880,6 +935,9 @@ ipcMain.handle('export-stats-png', async (_, payload = {}) => {
     });
 
     await exportWin.loadFile(tempHtmlPath);
+    if (posterMode) {
+      exportWin.webContents.setZoomFactor(posterZoom);
+    }
 
     const measuredH = await exportWin.webContents.executeJavaScript(`
       (async () => {
@@ -904,7 +962,7 @@ ipcMain.handle('export-stats-png', async (_, payload = {}) => {
       })()
     `);
 
-    const finalH = Math.max(420, Math.min(8000, Number(measuredH) || 900));
+    const finalH = posterMode ? posterH : Math.max(420, Math.min(8000, Number(measuredH) || 900));
     exportWin.setSize(captureW, finalH);
     exportWin.setContentSize(captureW, finalH);
     if (typeof exportWin.webContents.invalidate === 'function') {
@@ -913,6 +971,10 @@ ipcMain.handle('export-stats-png', async (_, payload = {}) => {
     await new Promise(resolve => setTimeout(resolve, 220));
 
     const image = await exportWin.webContents.capturePage();
+    if (copyToClipboard) {
+      clipboard.writeImage(image);
+      return { ok: true, copied: true };
+    }
     fs.writeFileSync(filePath, image.toPNG());
     return { ok: true, filePath };
   } catch (e) {

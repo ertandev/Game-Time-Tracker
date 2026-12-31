@@ -26,6 +26,32 @@
     'Segoe UI'
   ];
 
+  const OVERLAY_HUD_STYLES = [
+    'classic',
+    'tactical',
+    'capsule',
+    'orbital',
+    'broadcast',
+    'viewfinder',
+    'instrument',
+    'vfd',
+    'motorsport',
+    'editorial'
+  ];
+
+  const OVERLAY_HUD_STYLE_DEFAULT_FONTS = {
+    classic: 'Orbitron',
+    tactical: 'Orbitron',
+    capsule: 'Chakra Petch',
+    orbital: 'Orbitron',
+    broadcast: 'Chakra Petch',
+    viewfinder: 'Orbitron',
+    instrument: 'Consolas',
+    vfd: 'Consolas',
+    motorsport: 'Rajdhani',
+    editorial: 'Inter'
+  };
+
   const OVERLAY_THEME_PRESETS = [
     { id: 'neon-mint',  textColor: '#ffffff', runningColor: '#00ffa3', pausedColor: '#ffaa00' },
     { id: 'afterburner', textColor: '#ff7a00', runningColor: '#ff7a00', pausedColor: '#ffd166' },
@@ -53,6 +79,7 @@
     runningColor: '#00ffa3',
     pausedColor: '#ffaa00',
     fontFamily: 'Orbitron',
+    hudStyle: 'classic',
     showStatusText: true,
     showGameName: true,
     timerMode: 'session',
@@ -386,6 +413,10 @@
       ? src.fontFamily
       : DEFAULT_OVERLAY_SETTINGS.fontFamily;
 
+    const hudStyle = OVERLAY_HUD_STYLES.includes(src.hudStyle)
+      ? src.hudStyle
+      : DEFAULT_OVERLAY_SETTINGS.hudStyle;
+
     const customX = (src.customX !== null && src.customX !== undefined && src.customX !== '' && Number.isFinite(Number(src.customX)))
       ? Math.round(Number(src.customX))
       : null;
@@ -417,6 +448,7 @@
       runningColor: normalizeHexColor(src.runningColor, DEFAULT_OVERLAY_SETTINGS.runningColor),
       pausedColor: normalizeHexColor(src.pausedColor, DEFAULT_OVERLAY_SETTINGS.pausedColor),
       fontFamily,
+      hudStyle,
       showStatusText: src.showStatusText !== undefined ? !!src.showStatusText : DEFAULT_OVERLAY_SETTINGS.showStatusText,
       showGameName: src.showGameName !== undefined ? !!src.showGameName : DEFAULT_OVERLAY_SETTINGS.showGameName,
       timerMode,
@@ -566,6 +598,8 @@
     OVERLAY_VISIBILITIES,
     OVERLAY_TIMER_MODES,
     OVERLAY_FONTS,
+    OVERLAY_HUD_STYLES,
+    OVERLAY_HUD_STYLE_DEFAULT_FONTS,
     OVERLAY_THEME_PRESETS,
     DEFAULT_OVERLAY_HOTKEY,
     DEFAULT_OVERLAY_SETTINGS,
@@ -586,6 +620,8 @@
     root.OVERLAY_VISIBILITIES = OVERLAY_VISIBILITIES;
     root.OVERLAY_TIMER_MODES = OVERLAY_TIMER_MODES;
     root.OVERLAY_FONTS = OVERLAY_FONTS;
+    root.OVERLAY_HUD_STYLES = OVERLAY_HUD_STYLES;
+    root.OVERLAY_HUD_STYLE_DEFAULT_FONTS = OVERLAY_HUD_STYLE_DEFAULT_FONTS;
     root.OVERLAY_THEME_PRESETS = OVERLAY_THEME_PRESETS;
     root.DEFAULT_OVERLAY_HOTKEY = DEFAULT_OVERLAY_HOTKEY;
     root.DEFAULT_OVERLAY_SETTINGS = DEFAULT_OVERLAY_SETTINGS;

@@ -4122,6 +4122,407 @@
   }
 
   let statsExportingPng = false;
+  let wrappedModalOpen = false;
+  let activeWrappedTemplate = 'rhythm'; // 'rhythm' | 'ticket' | 'magazine'
+
+  const WRAPPED_FALLBACK_ARTS = [
+    'linear-gradient(135deg,#c9a24b,#241c12)',
+    'linear-gradient(135deg,#e5db16 32%,#304c57 62%,#14202f)',
+    'linear-gradient(135deg,#b43935,#21466b)',
+    'linear-gradient(135deg,#66d19e,#1a4648 45%,#46203f)',
+    'linear-gradient(135deg,#a9bfd4,#4b627c 40%,#141c2b)'
+  ];
+
+  const WRAPPED_ROW_INKS = ['#5423e8', '#ff6258', '#159b6e', '#7c4dff', '#304c57'];
+
+  function getGameMonogram(name) {
+    const words = String(name || 'G').trim().split(/\s+/).filter(Boolean);
+    if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+    return String(words[0] || 'G').slice(0, 2).toUpperCase();
+  }
+
+  function fmtWrappedDur(ms, isTr) {
+    const totalMin = Math.max(0, Math.round((Number(ms) || 0) / 60000));
+    const h = Math.floor(totalMin / 60);
+    const m = totalMin % 60;
+    if (isTr) {
+      if (h > 0 && m > 0) return `${h}s ${m}dk`;
+      if (h > 0) return `${h}s`;
+      return `${m}dk`;
+    }
+    if (h > 0 && m > 0) return `${h}h ${m}m`;
+    if (h > 0) return `${h}h`;
+    return `${m}m`;
+  }
+
+  function getPersonaForHour(hour, isTr) {
+    if (hour >= 22 || hour < 5) return isTr ? 'GECE BAYKUŞU' : 'NIGHT OWL';
+    if (hour >= 5 && hour < 12) return isTr ? 'SABAH KUŞU' : 'EARLY BIRD';
+    if (hour >= 12 && hour < 18) return isTr ? 'GÜNDÜZ OYUNCUSU' : 'DAY GAMER';
+    return isTr ? 'AKŞAM MARATONU' : 'EVENING RUNNER';
+  }
+
+  function collectWrappedCardData() {
+    const isTr = (settings.lang || 'tr') === 'tr';
+    const allSessions = getAllNormalizedSessions();
+    const bounds = getRangeBounds(selectedRange);
+    const filtered = allSessions.filter(s => {
+      if (s.start < bounds.startMs || s.start > bounds.endMs) return false;
+      if (selectedGameFilter !== 'all' && s.gameId !== selectedGameFilter) return false;
+      return true;
+    });
+
+    let totalMs = 0;
+    let longestSessionMs = 0;
+    const byGame = new Map();
+    const dayKeys = new Set();
+    const hours = new Array(24).fill(0);
+    const weekdays = new Array(7).fill(0);
+
+    filtered.forEach(s => {
+      totalMs += s.duration;
+      if (s.duration > longestSessionMs) longestSessionMs = s.duration;
+      const d = new Date(s.start);
+      dayKeys.add(toLocalDateKey(d));
+      hours[d.getHours()] += s.duration;
+      weekdays[(d.getDay() + 6) % 7] += s.duration;
+
+      let rec = byGame.get(s.gameId);
+      if (!rec) {
+        const gameObj = (games || []).find(x => x.id === s.gameId);
+        const coverUrl = (gameObj && typeof getGameIconUrl === 'function')
+          ? (getGameIconUrl(gameObj) || '')
+          : (s.gameIcon || '');
+        const hasHighResCover = !!(gameObj && ((gameObj.isCustomIcon && gameObj.icon) || (gameObj.hltbData && gameObj.hltbData.image)));
+        rec = {
+          id: s.gameId,
+          name: s.gameName,
+          icon: coverUrl,
+          hasHighResCover,
+          ms: 0
+        };
+        byGame.set(s.gameId, rec);
+      }
+      rec.ms += s.duration;
+    });
+
+    const streaks = computeStreaks(dayKeys);
+    let peakHour = 21;
+    hours.forEach((v, i) => { if (v > hours[peakHour]) peakHour = i; });
+    let favDow = 5;
+    weekdays.forEach((v, i) => { if (v > weekdays[favDow]) favDow = i; });
+
+    const wdShort = getWeekdayNames(true);
+    const wdLong = getWeekdayNames(false);
+
+    const sortedGames = Array.from(byGame.values()).sort((a, b) => b.ms - a.ms);
+    const maxGameMs = sortedGames[0]?.ms || 1;
+    const topGames = sortedGames.slice(0, 5).map((g, idx) => ({
+      rank: idx + 1,
+      name: g.name,
+      icon: g.icon || '',
+      hasHighResCover: !!g.hasHighResCover,
+      monogram: getGameMonogram(g.name),
+      art: WRAPPED_FALLBACK_ARTS[idx % WRAPPED_FALLBACK_ARTS.length],
+      ink: WRAPPED_ROW_INKS[idx % WRAPPED_ROW_INKS.length],
+      ms: g.ms,
+      timeText: fmtWrappedDur(g.ms, isTr),
+      pct: totalMs > 0 ? Math.round((g.ms / totalMs) * 100) : 0,
+      relPct: Math.max(8, Math.round((g.ms / maxGameMs) * 100))
+    }));
+
+    const totalMin = Math.max(0, Math.round(totalMs / 60000));
+    const hoursInt = Math.floor(totalMin / 60);
+    const minsInt = totalMin % 60;
+    const yearStr = String(new Date().getFullYear());
+    const rawRange = getRangeDisplayLabel(selectedRange);
+    const periodLabel = selectedRange === 'all'
+      ? (isTr ? 'TÜM ZAMANLAR' : 'ALL TIME')
+      : selectedRange === 'this-year'
+        ? (isTr ? `${yearStr} ÖZETİ` : `${yearStr} WRAPPED`)
+        : String(rawRange || yearStr).toLocaleUpperCase(getLocale());
+
+    return {
+      isTr,
+      yearStr,
+      periodLabel,
+      totalMs,
+      hoursInt,
+      minsInt,
+      totalText: fmtWrappedDur(totalMs, isTr),
+      activeDays: dayKeys.size,
+      longestStreak: streaks.longest || 0,
+      sessionCount: filtered.length,
+      longestSessionText: fmtWrappedDur(longestSessionMs, isTr),
+      peakHourStr: `${String(peakHour).padStart(2, '0')}:00`,
+      persona: getPersonaForHour(peakHour, isTr),
+      favDayShort: String(wdShort[favDow] || '').toLocaleUpperCase(getLocale()),
+      favDayLong: String(wdLong[favDow] || '').toLocaleUpperCase(getLocale()),
+      topGames
+    };
+  }
+
+  function buildWrappedPosterHtml(template, data) {
+    const { isTr } = data;
+    const top = data.topGames;
+    const heroGame = top[0] || { name: isTr ? 'Oyun Yok' : 'No Games', timeText: '0dk', pct: 0, icon: '', monogram: 'GT', art: WRAPPED_FALLBACK_ARTS[0] };
+
+    if (template === 'ticket') {
+      const rows = top.length
+        ? top.map(g => `
+            <div class="line">
+              <span class="index">${String(g.rank).padStart(2, '0')}</span>
+              <span>${esc(g.name)}</span>
+              <span>${esc(g.timeText)}</span>
+            </div>`).join('')
+        : `<div class="line"><span class="index">00</span><span>${isTr ? 'Veri yok' : 'No data'}</span><span>0</span></div>`;
+      const serialNum = `GTT-${data.yearStr.slice(-2)}-${String(data.hoursInt).padStart(3, '0')}${String(data.minsInt).padStart(2, '0')}-${String(data.sessionCount).padStart(3, '0')}`;
+      return `
+        <article class="wrapped-a2">
+          <div class="obi">
+            <span class="stars">✦<br>✦<br>✦</span>
+            <strong>${isTr ? 'OYUNCU KOLEKSİYONU' : 'GAMER ARCHIVE'}</strong>
+            <span class="year">${esc(data.yearStr)}</span>
+          </div>
+          <div class="paper">
+            <div class="meta">
+              <span>GTT — ARCADE</span>
+              <span>NO. ${String(data.activeDays).padStart(4, '0')}</span>
+            </div>
+            <h2>${isTr ? 'OYUN MAKBUZU' : 'GAME RECEIPT'}</h2>
+            <div class="sub">${esc(data.periodLabel)} / ${isTr ? 'KİŞİSEL KOPYA' : 'PERSONAL COPY'}</div>
+            <div class="rule"></div>
+            <div class="line labels">
+              <span>NO</span>
+              <span>${isTr ? 'OYUN' : 'GAME'}</span>
+              <span>${isTr ? 'SÜRE' : 'TIME'}</span>
+            </div>
+            ${rows}
+            <div class="total">
+              <div class="total-label">${isTr ? 'TOPLAM OYUN SÜRESİ' : 'TOTAL PLAYTIME'}</div>
+              <div class="amount">${esc(data.totalText)}</div>
+              <div class="stamp">${esc(data.persona).replace(/\s+/g, '<br>')}<br>${esc(data.peakHourStr)}</div>
+            </div>
+            <div class="detail">
+              <span>${data.activeDays} ${isTr ? 'AKTİF GÜN' : 'ACTIVE DAYS'}</span>
+              <span>${data.sessionCount} ${isTr ? 'OTURUM' : 'SESSIONS'}</span>
+            </div>
+            <div class="detail">
+              <span>${data.longestStreak} ${isTr ? 'GÜN SERİ' : 'DAY STREAK'}</span>
+              <span>${isTr ? 'EN UZUN' : 'LONGEST'} ${esc(data.longestSessionText)}</span>
+            </div>
+          </div>
+          <div class="tear"></div>
+          <div class="stub">
+            <div>
+              <div class="barcode"></div>
+              <div class="serial">${esc(serialNum)}</div>
+            </div>
+            <div class="stub-note">
+              ${isTr ? 'FAVORİ GÜN' : 'PEAK DAY'}
+              <b>${esc(data.favDayShort)}</b>
+              ${esc(data.favDayLong)}
+            </div>
+          </div>
+          <div class="brand">GAME-TIME TRACKER</div>
+        </article>`;
+    }
+
+    if (template === 'magazine') {
+      const rest = top.slice(1, 5);
+      const artContent = (heroGame.hasHighResCover && heroGame.icon)
+        ? `<img src="${esc(heroGame.icon)}" alt="${esc(heroGame.name)}" />`
+        : '';
+      const entries = rest.map(g => `
+        <div class="entry">
+          <div class="cover" style="--art:${g.art}">
+            ${(g.hasHighResCover && g.icon) ? `<img src="${esc(g.icon)}" alt="${esc(g.name)}" />` : esc(g.monogram)}
+            <em>0${g.rank}</em>
+          </div>
+          <strong>${esc(g.name)}</strong>
+          <span>${esc(g.timeText)}</span>
+        </div>`).join('');
+      return `
+        <article class="wrapped-a3">
+          <div class="artwork">${artContent}</div>
+          <div class="shade"></div>
+          <div class="topline">
+            <span>GAME-TIME TRACKER</span>
+            <span>${esc(data.periodLabel)}</span>
+          </div>
+          <div class="issue">${isTr ? 'Özel sayı' : 'Special issue'}</div>
+          <div class="spotlight">
+            <div class="kicker">01 / ${isTr ? 'EN ÇOK OYNANAN' : 'TOP GAME'}</div>
+            <h2>${esc(heroGame.name)}</h2>
+            <div class="hero-time">
+              ${esc(heroGame.timeText)}
+              <span>${isTr ? `Toplam sürenin %${heroGame.pct}’i` : `${heroGame.pct}% of total playtime`}</span>
+            </div>
+          </div>
+          <div class="ranking">${entries}</div>
+          <div class="metrics">
+            <div class="metric"><b>${esc(data.totalText)}</b><small>${isTr ? 'TOPLAM SÜRE' : 'TOTAL TIME'}</small></div>
+            <div class="metric"><b>${data.activeDays}</b><small>${isTr ? 'AKTİF GÜN' : 'ACTIVE DAYS'}</small></div>
+            <div class="metric"><b>${data.sessionCount}</b><small>${isTr ? 'OTURUM' : 'SESSIONS'}</small></div>
+          </div>
+          <div class="footer">
+            <span>✦ GTT / ${esc(data.yearStr)}</span>
+            <i>${esc(data.persona)} · ${esc(data.peakHourStr)}</i>
+          </div>
+        </article>`;
+    }
+
+    // Default: 'rhythm' (W-A1 Spotify Wrapped)
+    const isLongHours = data.hoursInt >= 1000;
+    const rows = top.map(g => `
+      <div class="row">
+        <span class="rank">${g.rank}</span>
+        <span class="cover" style="--art:${g.art}">
+          ${(g.hasHighResCover && g.icon) ? `<img src="${esc(g.icon)}" alt="${esc(g.name)}" />` : esc(g.monogram)}
+        </span>
+        <div class="game">
+          <strong>${esc(g.name)}</strong>
+          <div class="track"><i style="--w:${g.relPct}%;--ink:${g.ink}"></i></div>
+        </div>
+        <span class="time">${esc(g.timeText)}</span>
+      </div>`).join('');
+
+    return `
+      <article class="wrapped-a1">
+        <div class="art"></div>
+        <div class="head">
+          <span>GAME-TIME TRACKER</span>
+          <span class="period">${esc(data.periodLabel)}</span>
+        </div>
+        <div class="hero">
+          <div class="eyebrow">${isTr ? 'OYUN BAŞINDA' : 'TIME PLAYED'}</div>
+          <div class="number ${isLongHours ? 'is-long' : ''}">
+            ${data.hoursInt}<small>${isTr ? 's' : 'h'}</small>${data.minsInt > 0 ? `<b>${data.minsInt}${isTr ? 'dk' : 'm'}</b>` : ''}
+          </div>
+          <div class="persona">☾ ${esc(data.persona)} · ${esc(data.peakHourStr)}</div>
+        </div>
+        <div class="sheet">
+          <div class="section-title">
+            ${isTr ? 'EN ÇOK OYNADIKLARIM' : 'MY TOP GAMES'}
+            <span>TOP 0${Math.max(1, top.length)}</span>
+          </div>
+          ${rows}
+          <div class="foot">
+            <span>${data.activeDays} ${isTr ? 'aktif gün' : 'active days'} · ${data.longestStreak} ${isTr ? 'gün seri' : 'day streak'}</span>
+            <span class="wordmark">GTT / ${esc(data.yearStr)}</span>
+          </div>
+        </div>
+      </article>`;
+  }
+
+  function renderWrappedPreview() {
+    const mount = $('statsWrappedPreviewMount');
+    if (!mount) return;
+    const data = collectWrappedCardData();
+    mount.innerHTML = buildWrappedPosterHtml(activeWrappedTemplate, data);
+    document.querySelectorAll('#statsWrappedTabs .wrapped-tab').forEach(tab => {
+      const isAct = tab.dataset.wrappedTpl === activeWrappedTemplate;
+      tab.classList.toggle('active', isAct);
+      tab.setAttribute('aria-selected', String(isAct));
+    });
+  }
+
+  function openStatsWrappedModal() {
+    if (!statsOpen) return;
+    const modal = $('statsWrappedModal');
+    if (!modal) {
+      exportStatsAsPng();
+      return;
+    }
+    closeRangePopover();
+    closeQuickMoreMenu();
+    hideChartTooltip();
+    wrappedModalOpen = true;
+    renderWrappedPreview();
+    modal.classList.add('open');
+  }
+
+  function closeStatsWrappedModal() {
+    wrappedModalOpen = false;
+    $('statsWrappedModal')?.classList.remove('open');
+  }
+
+  async function exportWrappedPoster(copyToClipboard = false) {
+    if (statsExportingPng) return;
+    if (!isElectron || !window.electronAPI?.exportStatsPng) return;
+    const mount = $('statsWrappedPreviewMount');
+    if (!mount || !mount.firstElementChild) return;
+
+    const dict = getDict();
+    const saveBtn = $('statsWrappedSaveBtn');
+    const copyBtn = $('statsWrappedCopyBtn');
+    statsExportingPng = true;
+    if (saveBtn) saveBtn.disabled = true;
+    if (copyBtn) copyBtn.disabled = true;
+
+    try {
+      const clone = mount.firstElementChild.cloneNode(true);
+      const externalImgs = Array.from(clone.querySelectorAll('img')).filter(img => /^https?:\/\//i.test(img.getAttribute('src') || ''));
+      if (externalImgs.length && window.electronAPI?.fetchImageDataUrl) {
+        const uniqueUrls = Array.from(new Set(externalImgs.map(img => img.getAttribute('src'))));
+        await Promise.all(uniqueUrls.map(async (url) => {
+          if (exportImageCache.has(url)) return;
+          try {
+            const dataUrl = await window.electronAPI.fetchImageDataUrl(url);
+            if (dataUrl) exportImageCache.set(url, dataUrl);
+          } catch {}
+        }));
+        externalImgs.forEach(img => {
+          const cached = exportImageCache.get(img.getAttribute('src'));
+          if (cached) img.setAttribute('src', cached);
+        });
+      }
+
+      const now = new Date();
+      const dateStamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const defaultFileName = `GameTimeTracker-Wrapped-${activeWrappedTemplate}-${dateStamp}.png`;
+      const rootEl = document.documentElement;
+      const posterBg = activeWrappedTemplate === 'rhythm'
+        ? '#5423e8'
+        : activeWrappedTemplate === 'ticket'
+          ? '#efe6ca'
+          : '#0c0d0d';
+
+      const res = await window.electronAPI.exportStatsPng({
+        html: clone.outerHTML,
+        rootStyle: rootEl.style.cssText || '',
+        themeMode: rootEl.dataset.themeMode || 'dark',
+        bgColor: posterBg,
+        width: 1360,
+        height: 1700,
+        posterMode: true,
+        copyToClipboard,
+        defaultFileName
+      });
+
+      if (res && res.ok) {
+        if (typeof toast === 'function') {
+          toast(copyToClipboard
+            ? (dict.stats_wrapped_copied || 'Kart panoya kopyalandı!')
+            : (dict.stats_export_png_ok || 'İstatistikler PNG olarak kaydedildi!'));
+        }
+        if (!copyToClipboard) closeStatsWrappedModal();
+      } else if (res && !res.canceled) {
+        if (typeof toast === 'function') {
+          toast(dict.stats_export_png_err || 'PNG kaydedilirken bir hata oluştu.');
+        }
+      }
+    } catch (err) {
+      console.error('exportWrappedPoster error:', err);
+      if (typeof toast === 'function') {
+        toast(dict.stats_export_png_err || 'PNG kaydedilirken bir hata oluştu.');
+      }
+    } finally {
+      statsExportingPng = false;
+      if (saveBtn) saveBtn.disabled = false;
+      if (copyBtn) copyBtn.disabled = false;
+    }
+  }
 
   async function exportStatsAsPng() {
     if (!statsOpen || statsExportingPng) return;
@@ -4326,6 +4727,11 @@
         closeRangePopover();
         return;
       }
+      if (e.key === 'Escape' && wrappedModalOpen) {
+        e.preventDefault();
+        closeStatsWrappedModal();
+        return;
+      }
       if (e.key === 'Escape' && statsOpen && kpiDetailOpen && !document.querySelector('.overlay.open')) {
         e.preventDefault();
         closeKpiDetailView();
@@ -4336,12 +4742,30 @@
         const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
         if (!anyModalOpen && tag !== 'input' && tag !== 'textarea') {
           e.preventDefault();
-          exportStatsAsPng();
+          openStatsWrappedModal();
         }
       }
     });
 
     $('statsExportPngBtn')?.addEventListener('click', () => {
+      openStatsWrappedModal();
+    });
+
+    $('statsWrappedCloseBtn')?.addEventListener('click', closeStatsWrappedModal);
+    $('statsWrappedModal')?.addEventListener('click', (e) => {
+      if (e.target === $('statsWrappedModal')) closeStatsWrappedModal();
+    });
+    document.querySelectorAll('#statsWrappedTabs .wrapped-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        if (!tab.dataset.wrappedTpl) return;
+        activeWrappedTemplate = tab.dataset.wrappedTpl;
+        renderWrappedPreview();
+      });
+    });
+    $('statsWrappedSaveBtn')?.addEventListener('click', () => exportWrappedPoster(false));
+    $('statsWrappedCopyBtn')?.addEventListener('click', () => exportWrappedPoster(true));
+    $('statsWrappedFullPageBtn')?.addEventListener('click', () => {
+      closeStatsWrappedModal();
       exportStatsAsPng();
     });
 

@@ -277,3 +277,409 @@ html, body {
 .hud-lock-btn:active {
   transform: scale(0.92);
 }
+
+/* ─── HUD Styles (HA1, HA2, HN1, HN2, HG1) ───────────────────────────────── */
+
+@keyframes hudOrbitSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.hud-orbit-spin {
+  transform-origin: 18px 18px;
+  animation: hudOrbitSpin 9s linear infinite;
+}
+
+/* HA1 — Taktik Telemetri */
+.hud-card[data-hud-style="tactical"]:not(.is-frameless) {
+  border-radius: 0;
+  padding: 0.46em 0.88em 0.46em 0.82em;
+  gap: 0.62em;
+  border: 1px solid color-mix(in srgb, var(--hud-state-color) 42%, rgba(255, 255, 255, 0.16));
+  background:
+    linear-gradient(108deg, color-mix(in srgb, var(--hud-state-color) 11%, transparent), transparent 42%),
+    rgba(7, 12, 19, var(--hud-bg-opacity));
+  clip-path: polygon(0 0.42em, 0.42em 0, calc(100% - 0.72em) 0, 100% 0.72em, 100% calc(100% - 0.42em), calc(100% - 0.42em) 100%, 0 100%);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--hud-state-color) 45%, transparent);
+}
+.hud-card[data-hud-style="tactical"]:not(.is-frameless)::before {
+  top: 0.48em;
+  bottom: 0.22em;
+  width: 0.18em;
+  border-radius: 0;
+  box-shadow: 0 0 0.55em var(--hud-state-color);
+}
+.hud-card[data-hud-style="tactical"] .hud-indicator {
+  width: 0.72em;
+  height: 0.72em;
+}
+.hud-card[data-hud-style="tactical"] .hud-game-name {
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+}
+.hud-card[data-hud-style="tactical"] .hud-status-badge {
+  background: color-mix(in srgb, var(--hud-state-color) 11%, transparent);
+  border-color: color-mix(in srgb, var(--hud-state-color) 32%, transparent);
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 0.25em) 0, 100% 0.25em, 100% 100%, 0.25em 100%, 0 calc(100% - 0.25em));
+  padding: 0.24em 0.52em;
+}
+
+/* HA2 — Cam Kapsül */
+.hud-card[data-hud-style="capsule"]:not(.is-frameless) {
+  border-radius: 999px;
+  padding: 0.44em 0.96em 0.44em 0.82em;
+  gap: 0.64em;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background:
+    linear-gradient(175deg, rgba(255, 255, 255, 0.075), transparent 54%),
+    rgba(12, 16, 24, var(--hud-bg-opacity));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.24),
+    0 6px 18px rgba(0, 0, 0, 0.28);
+}
+.hud-card[data-hud-style="capsule"]::before {
+  display: none;
+}
+.hud-card[data-hud-style="capsule"] .hud-indicator {
+  width: 0.82em;
+  height: 0.82em;
+  filter: drop-shadow(0 0 0.35em color-mix(in srgb, var(--hud-state-color) 70%, transparent));
+}
+.hud-card[data-hud-style="capsule"] .hud-status-badge {
+  border-left: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 0;
+  padding: 0.1em 0 0.1em 0.6em;
+  margin-left: 0.1em;
+}
+
+/* HN1 — Yörünge İşaretçisi (N2 Ailesi) */
+.hud-card[data-hud-style="orbital"]:not(.is-frameless) {
+  border-radius: 0.62em;
+  padding: 0.44em 0.84em 0.44em 0.62em;
+  gap: 0.64em;
+  border: 1px solid color-mix(in srgb, var(--hud-state-color) 32%, rgba(255, 255, 255, 0.1));
+  background:
+    radial-gradient(80% 120% at 8% 50%, color-mix(in srgb, var(--hud-state-color) 18%, transparent), transparent 60%),
+    rgba(9, 13, 20, var(--hud-bg-opacity));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 8px 22px rgba(0, 0, 0, 0.34);
+}
+.hud-card[data-hud-style="orbital"]::before {
+  display: none;
+}
+.hud-card[data-hud-style="orbital"] .hud-indicator {
+  width: 1.85em;
+  height: 1.85em;
+  padding-right: 0.14em;
+  border-right: 1px solid color-mix(in srgb, var(--hud-state-color) 24%, rgba(255, 255, 255, 0.08));
+}
+.hud-card[data-hud-style="orbital"] .hud-status-badge {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--hud-state-color) 12%, transparent);
+  border-color: color-mix(in srgb, var(--hud-state-color) 38%, transparent);
+  padding: 0.2em 0.56em;
+}
+
+/* HN2 — Çift Modüllü Yayın Şeridi */
+.hud-card[data-hud-style="broadcast"]:not(.is-frameless) {
+  border-radius: 0.42em;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--hud-state-color) 36%, rgba(255, 255, 255, 0.12));
+  background: rgba(6, 9, 14, var(--hud-bg-opacity));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
+}
+.hud-card[data-hud-style="broadcast"]:not(.is-frameless)::before {
+  left: 0;
+  right: 0;
+  top: auto;
+  bottom: 0;
+  width: auto;
+  height: 0.14em;
+  border-radius: 0;
+  background: linear-gradient(90deg, var(--hud-state-color) 0%, color-mix(in srgb, var(--hud-state-color) 40%, transparent) 72%, transparent 100%);
+}
+.hud-card[data-hud-style="broadcast"]:not(.is-frameless) .hud-indicator {
+  width: auto;
+  height: auto;
+  align-self: stretch;
+  padding: 0.42em 0.65em;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--hud-state-color) 24%, transparent), color-mix(in srgb, var(--hud-state-color) 8%, transparent));
+  border-right: 1px solid color-mix(in srgb, var(--hud-state-color) 32%, rgba(255, 255, 255, 0.08));
+}
+.hud-card[data-hud-style="broadcast"] .hud-indicator svg {
+  width: 1.45em;
+  height: 0.9em;
+}
+.hud-card[data-hud-style="broadcast"]:not(.is-frameless) .hud-main {
+  padding: 0.42em 0.8em 0.48em 0.72em;
+}
+.hud-card[data-hud-style="broadcast"] .hud-status-badge {
+  background: color-mix(in srgb, var(--hud-state-color) 14%, transparent);
+  border-color: color-mix(in srgb, var(--hud-state-color) 34%, transparent);
+}
+
+/* HG1 — Vizör Köşe Çizgili */
+.hud-card[data-hud-style="viewfinder"]:not(.is-frameless) {
+  border-radius: 0;
+  padding: 0.46em 0.82em;
+  gap: 0.6em;
+  border: none;
+  background:
+    linear-gradient(var(--hud-state-color), var(--hud-state-color)) 0 0 / 0.55em 0.1em no-repeat,
+    linear-gradient(var(--hud-state-color), var(--hud-state-color)) 0 0 / 0.1em 0.55em no-repeat,
+    linear-gradient(var(--hud-state-color), var(--hud-state-color)) 100% 0 / 0.55em 0.1em no-repeat,
+    linear-gradient(var(--hud-state-color), var(--hud-state-color)) 100% 0 / 0.1em 0.55em no-repeat,
+    linear-gradient(var(--hud-state-color), var(--hud-state-color)) 0 100% / 0.55em 0.1em no-repeat,
+    linear-gradient(var(--hud-state-color), var(--hud-state-color)) 0 100% / 0.1em 0.55em no-repeat,
+    linear-gradient(var(--hud-state-color), var(--hud-state-color)) 100% 100% / 0.55em 0.1em no-repeat,
+    linear-gradient(var(--hud-state-color), var(--hud-state-color)) 100% 100% / 0.1em 0.55em no-repeat,
+    rgba(8, 11, 18, calc(var(--hud-bg-opacity) * 0.78));
+}
+.hud-card[data-hud-style="viewfinder"]::before {
+  display: none;
+}
+.hud-card[data-hud-style="viewfinder"] .hud-game-name {
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+/* NS-A1 — Braun / TE Ölçüm Aleti */
+.hud-card[data-hud-style="instrument"]:not(.is-frameless) {
+  border-radius: 0.32em;
+  padding: 0.56em 0.85em 0.5em;
+  gap: 0.5em;
+  background: color-mix(in srgb, #d8d7d0 calc(var(--hud-bg-opacity) * 100%), transparent);
+  background-image:
+    repeating-linear-gradient(to right, rgba(101, 102, 95, 0.55) 0 1px, transparent 1px 1.2em),
+    repeating-linear-gradient(to right, rgba(134, 135, 126, 0.45) 0 1px, transparent 1px 0.28em);
+  background-size: calc(100% - 1.7em) 0.34em, calc(100% - 1.7em) 0.16em;
+  background-position: 0.85em 0.16em, 0.85em 0.34em;
+  background-repeat: no-repeat;
+  color: #242521;
+  border: 1px solid #aaa9a2;
+  box-shadow:
+    inset 0 1px 0 rgba(246, 245, 239, 0.9),
+    inset 0 -2px 0 rgba(185, 184, 176, 0.9),
+    0 3px 0 #6d6e67,
+    0 7px 14px rgba(0, 0, 0, 0.35);
+}
+.hud-card[data-hud-style="instrument"]::before {
+  display: none;
+}
+.hud-card[data-hud-style="instrument"]:not(.is-frameless)::after {
+  content: '';
+  width: 0.18em;
+  height: 1.35em;
+  background: #e3652c;
+  flex-shrink: 0;
+  margin-left: 0.15em;
+}
+.hud-card[data-hud-style="instrument"]:not(.is-frameless) .hud-time {
+  color: #242521;
+  letter-spacing: -0.02em;
+}
+.hud-card[data-hud-style="instrument"]:not(.is-frameless) .hud-game-name {
+  color: #4f5148;
+  font-weight: 700;
+}
+.hud-card[data-hud-style="instrument"]:not(.is-frameless) .hud-status-badge {
+  color: #3a3c35;
+  border-top: 1px solid rgba(134, 135, 126, 0.45);
+  border-radius: 0;
+  padding: 0.18em 0.25em 0;
+}
+.hud-card[data-hud-style="instrument"] .hud-indicator {
+  width: 0.62em;
+  height: 0.62em;
+}
+
+/* NS-N1 — 1980'ler VFD Hi-Fi Güverte Ekranı */
+.hud-card[data-hud-style="vfd"]:not(.is-frameless) {
+  border-radius: 0.2em;
+  padding: 0.48em 0.78em;
+  gap: 0.56em;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px),
+    rgba(6, 11, 11, max(0.84, var(--hud-bg-opacity)));
+  border: 0.26em solid #1b1d21;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.95),
+    0 0 0 1px #2f333a,
+    0 8px 20px rgba(0, 0, 0, 0.55);
+}
+.hud-card[data-hud-style="vfd"]::before {
+  display: none;
+}
+.hud-card[data-hud-style="vfd"] .hud-time {
+  color: color-mix(in srgb, var(--hud-state-color) 88%, #eafff9);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--hud-state-color) 55%, transparent);
+  letter-spacing: 0.08em;
+}
+.hud-card[data-hud-style="vfd"] .hud-game-name {
+  font-family: 'Cascadia Mono', Consolas, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: color-mix(in srgb, var(--hud-state-color) 75%, #ffffff);
+}
+.hud-card[data-hud-style="vfd"] .hud-status-badge {
+  font-family: 'Cascadia Mono', Consolas, monospace;
+  border: 1px solid color-mix(in srgb, var(--hud-state-color) 65%, transparent);
+  background: color-mix(in srgb, var(--hud-state-color) 10%, transparent);
+  border-radius: 1px;
+  padding: 0.16em 0.42em;
+}
+
+/* NS-N2 — F1 / İsviçre Motorsporları Zaman Kulesi */
+.hud-card[data-hud-style="motorsport"]:not(.is-frameless) {
+  display: inline-grid;
+  grid-template-columns: auto auto;
+  grid-template-rows: auto auto;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  border-radius: 0;
+  border: 1px solid #262930;
+  border-right: 2px solid var(--hud-state-color);
+  background: rgba(10, 11, 13, max(0.88, var(--hud-bg-opacity)));
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+}
+.hud-card[data-hud-style="motorsport"]::before {
+  display: none;
+}
+.hud-card[data-hud-style="motorsport"]:not(.is-frameless) .hud-main,
+.hud-card[data-hud-style="motorsport"]:not(.is-frameless) .hud-timer-row {
+  display: contents;
+}
+.hud-card[data-hud-style="motorsport"]:not(.is-frameless) .hud-indicator {
+  grid-column: 1;
+  grid-row: 1;
+  width: auto;
+  height: auto;
+  padding: 0.36em 0.62em 0.14em;
+  background: var(--hud-state-color);
+  color: #070a09;
+  justify-content: flex-start;
+}
+.hud-card[data-hud-style="motorsport"]:not(.is-frameless) .hud-indicator svg {
+  width: 0.62em;
+  height: 0.62em;
+}
+.hud-card[data-hud-style="motorsport"]:not(.is-frameless) .hud-status-badge {
+  grid-column: 1;
+  grid-row: 2;
+  background: var(--hud-state-color);
+  color: #070a09;
+  border: none;
+  border-radius: 0;
+  padding: 0.18em 0.62em 0.38em;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  display: flex;
+  align-items: flex-end;
+}
+.hud-card[data-hud-style="motorsport"]:not(.is-frameless) .hud-game-name {
+  grid-column: 2;
+  grid-row: 1;
+  width: auto;
+  min-width: 0;
+  padding: 0.32em 0.78em;
+  background: rgba(19, 21, 26, max(0.9, var(--hud-bg-opacity)));
+  border-bottom: 1px solid #262930;
+  color: var(--hud-text-color);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+}
+.hud-card[data-hud-style="motorsport"]:not(.is-frameless) .hud-time {
+  grid-column: 2;
+  grid-row: 2;
+  padding: 0.34em 0.78em 0.38em;
+  letter-spacing: 0.06em;
+  display: flex;
+  align-items: center;
+}
+/* Compact single-row F1 bar when game name is hidden (NS-N2 paused look!) */
+.hud-card[data-hud-style="motorsport"]:not(.is-frameless):has(.hud-game-name.hidden) {
+  grid-template-columns: auto auto auto;
+  grid-template-rows: auto;
+}
+.hud-card[data-hud-style="motorsport"]:not(.is-frameless):has(.hud-game-name.hidden) .hud-indicator {
+  grid-column: 1;
+  grid-row: 1;
+  padding: 0.42em 0.22em 0.42em 0.62em;
+  align-items: center;
+}
+.hud-card[data-hud-style="motorsport"]:not(.is-frameless):has(.hud-game-name.hidden) .hud-status-badge {
+  grid-column: 2;
+  grid-row: 1;
+  padding: 0.42em 0.68em 0.42em 0.22em;
+  align-items: center;
+}
+.hud-card[data-hud-style="motorsport"]:not(.is-frameless):has(.hud-game-name.hidden) .hud-time {
+  grid-column: 3;
+  grid-row: 1;
+  padding: 0.4em 0.78em;
+}
+.hud-card[data-hud-style="motorsport"]:not(.is-frameless) .hud-lock-btn {
+  grid-row: 1 / -1;
+  align-self: center;
+  margin: 0 0.4em;
+}
+
+/* NS-G1 — Kutusuz Editoryal Tipografi (NieR / Print) */
+.hud-card[data-hud-style="editorial"] {
+  border-radius: 0;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0.2em 0.35em;
+  gap: 0.52em;
+  align-items: flex-start;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.92), 0 1px 2px rgba(0, 0, 0, 0.95);
+}
+.hud-card[data-hud-style="editorial"]::before {
+  display: none;
+}
+.hud-card[data-hud-style="editorial"] .hud-indicator {
+  width: 0.5em;
+  height: 0.5em;
+  margin-top: 0.22em;
+}
+.hud-card[data-hud-style="editorial"] .hud-game-name {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: 0.74em;
+  letter-spacing: 0.04em;
+  padding-bottom: 0.28em;
+  margin-bottom: 0.14em;
+  border-bottom: 1px solid color-mix(in srgb, var(--hud-text-color) 48%, transparent);
+}
+.hud-card[data-hud-style="editorial"].status-paused .hud-game-name {
+  border-bottom-style: dashed;
+  border-bottom-color: var(--hud-state-color);
+}
+.hud-card[data-hud-style="editorial"] .hud-time {
+  font-weight: 600;
+  font-size: 1.24em;
+  letter-spacing: 0.08em;
+}
+.hud-card[data-hud-style="editorial"] .hud-status-badge {
+  font-family: Consolas, monospace;
+  letter-spacing: 0.18em;
+  padding: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-orbit-spin {
+    animation: none;
+  }
+}

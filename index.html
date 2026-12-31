@@ -822,7 +822,7 @@
             <div class="app-theme-grid" id="appThemePresets"></div>
             <div class="app-theme-dock-divider">
               <button type="button" class="app-theme-palette-btn" id="appThemeCustomizeBtn" aria-controls="appThemeColorDrawer" aria-expanded="false">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
+                <svg class="app-theme-palette-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true">
                   <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
                   <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
                   <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle>
@@ -830,6 +830,16 @@
                   <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path>
                 </svg>
                 <span data-i18n="theme_customize_tt">Renkleri özelleştir</span>
+                <span class="app-theme-palette-right" aria-hidden="true">
+                  <span class="app-theme-palette-swatches">
+                    <i id="appThemeBtnAccentSwatch" style="background:#00ffa3"></i>
+                    <i id="appThemeBtnBgSwatch" style="background:#0c0e13"></i>
+                    <i id="appThemeBtnGlowSwatch" style="background:#7b4dff"></i>
+                  </span>
+                  <svg class="app-theme-palette-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m6 9 6 6 6-6"></path>
+                  </svg>
+                </span>
               </button>
             </div>
           </div>
@@ -1142,8 +1152,15 @@
 
             <div class="settings-section-title" data-i18n="overlay_section_colors">Yazı ve Renkler</div>
             <div class="form-group overlay-config-group">
-              <label data-i18n="overlay_font_label">Yazı Tipi (Font)</label>
-              <select id="overlayFontSelect" class="form-input">
+              <label data-i18n="overlay_hud_style_label">HUD Stili</label>
+              <div class="overlay-hud-style-grid" id="overlayHudStyleGrid"></div>
+            </div>
+            <div class="form-group overlay-config-group overlay-font-inline-row">
+              <label for="overlayFontSelect" class="overlay-font-inline-label">
+                <span class="overlay-font-badge" aria-hidden="true">Aa</span>
+                <span data-i18n="overlay_font_label">Yazı Tipi (Font)</span>
+              </label>
+              <select id="overlayFontSelect" class="form-input overlay-font-inline-select">
                 <option value="Orbitron">Orbitron</option>
                 <option value="Chakra Petch">Chakra Petch</option>
                 <option value="Rajdhani">Rajdhani</option>
@@ -1156,30 +1173,49 @@
             <div class="form-group overlay-config-group">
               <label data-i18n="overlay_presets_label">Hazır Temalar</label>
               <div class="overlay-theme-presets" id="overlayThemePresets"></div>
-            </div>
-
-            <div class="overlay-color-grid overlay-config-group">
-              <button type="button" class="overlay-color-card" id="overlayTextColorBtn">
-                <span class="overlay-color-name" data-i18n="overlay_color_text">Metin</span>
-                <div class="overlay-color-input-row">
-                  <span class="overlay-color-swatch" id="overlayTextColorSwatch"></span>
-                  <span class="overlay-color-hex" id="overlayTextColorHex">#ffffff</span>
-                </div>
+              <button type="button" class="app-theme-palette-btn overlay-customize-btn" id="overlayCustomizeColorsBtn" aria-controls="overlayColorDrawer" aria-expanded="false">
+                <svg class="app-theme-palette-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true">
+                  <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
+                  <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
+                  <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle>
+                  <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
+                  <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path>
+                </svg>
+                <span data-i18n="theme_customize_tt">Renkleri özelleştir</span>
+                <span class="app-theme-palette-right" aria-hidden="true">
+                  <span class="app-theme-palette-swatches">
+                    <i id="overlayBtnTextSwatch" style="background:#ffffff"></i>
+                    <i id="overlayBtnRunningSwatch" style="background:#00ffa3"></i>
+                    <i id="overlayBtnPausedSwatch" style="background:#ffaa00"></i>
+                  </span>
+                  <svg class="app-theme-palette-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m6 9 6 6 6-6"></path>
+                  </svg>
+                </span>
               </button>
-              <button type="button" class="overlay-color-card" id="overlayRunningColorBtn">
-                <span class="overlay-color-name" data-i18n="overlay_color_running">Devam</span>
-                <div class="overlay-color-input-row">
-                  <span class="overlay-color-swatch" id="overlayRunningColorSwatch"></span>
-                  <span class="overlay-color-hex" id="overlayRunningColorHex">#00ffa3</span>
-                </div>
-              </button>
-              <button type="button" class="overlay-color-card" id="overlayPausedColorBtn">
-                <span class="overlay-color-name" data-i18n="overlay_color_paused">Durdu</span>
-                <div class="overlay-color-input-row">
-                  <span class="overlay-color-swatch" id="overlayPausedColorSwatch"></span>
-                  <span class="overlay-color-hex" id="overlayPausedColorHex">#ffaa00</span>
-                </div>
-              </button>
+              <div class="overlay-color-grid app-theme-color-drawer hidden" id="overlayColorDrawer">
+                <button type="button" class="overlay-color-card" id="overlayTextColorBtn">
+                  <span class="overlay-color-name" data-i18n="overlay_color_text">Metin</span>
+                  <div class="overlay-color-input-row">
+                    <span class="overlay-color-swatch" id="overlayTextColorSwatch"></span>
+                    <span class="overlay-color-hex" id="overlayTextColorHex">#ffffff</span>
+                  </div>
+                </button>
+                <button type="button" class="overlay-color-card" id="overlayRunningColorBtn">
+                  <span class="overlay-color-name" data-i18n="overlay_color_running">Devam</span>
+                  <div class="overlay-color-input-row">
+                    <span class="overlay-color-swatch" id="overlayRunningColorSwatch"></span>
+                    <span class="overlay-color-hex" id="overlayRunningColorHex">#00ffa3</span>
+                  </div>
+                </button>
+                <button type="button" class="overlay-color-card" id="overlayPausedColorBtn">
+                  <span class="overlay-color-name" data-i18n="overlay_color_paused">Durdu</span>
+                  <div class="overlay-color-input-row">
+                    <span class="overlay-color-swatch" id="overlayPausedColorSwatch"></span>
+                    <span class="overlay-color-hex" id="overlayPausedColorHex">#ffaa00</span>
+                  </div>
+                </button>
+              </div>
             </div>
 
             <div class="overlay-info-tip">
@@ -1890,6 +1926,49 @@
         </svg>
       </div>
       <span class="menu-label" data-i18n="menu_delete">Oyunu Sil</span>
+    </div>
+  </div>
+
+  <!-- STATS WRAPPED EXPORT PREVIEW MODAL -->
+  <div class="overlay wrapped-modal-overlay" id="statsWrappedModal" role="dialog" aria-modal="true" aria-labelledby="statsWrappedTitle">
+    <div class="modal wrapped-modal">
+      <div class="wrapped-modal-header">
+        <div class="wrapped-modal-title-wrap">
+          <h3 id="statsWrappedTitle" data-i18n="stats_wrapped_title">İstatistik Kartı Paylaş</h3>
+          <span class="wrapped-modal-sub" id="statsWrappedSubtitle">1360 × 1700 HD PNG</span>
+        </div>
+        <button type="button" class="modal-close" id="statsWrappedCloseBtn" data-i18n-title="cancel" aria-label="Kapat">✕</button>
+      </div>
+      <div class="wrapped-modal-body">
+        <div class="wrapped-modal-tabs" id="statsWrappedTabs" role="tablist">
+          <button type="button" class="wrapped-tab active" data-wrapped-tpl="rhythm" role="tab" aria-selected="true" data-i18n="stats_wrapped_tab_rhythm">Ritim</button>
+          <button type="button" class="wrapped-tab" data-wrapped-tpl="ticket" role="tab" aria-selected="false" data-i18n="stats_wrapped_tab_ticket">Bilet</button>
+          <button type="button" class="wrapped-tab" data-wrapped-tpl="magazine" role="tab" aria-selected="false" data-i18n="stats_wrapped_tab_magazine">Dergi</button>
+        </div>
+        <div class="wrapped-preview-stage">
+          <div id="statsWrappedPreviewMount"></div>
+        </div>
+      </div>
+      <div class="wrapped-modal-footer">
+        <button type="button" class="wrapped-fullpage-btn" id="statsWrappedFullPageBtn" data-i18n="stats_wrapped_fullpage">Tam Sayfa PNG</button>
+        <div class="wrapped-modal-actions">
+          <button type="button" class="wrapped-action-btn wrapped-copy-btn" id="statsWrappedCopyBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <span data-i18n="stats_wrapped_copy">Panoya Kopyala</span>
+          </button>
+          <button type="button" class="wrapped-action-btn wrapped-save-btn" id="statsWrappedSaveBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span data-i18n="stats_wrapped_save">PNG Kaydet</span>
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 

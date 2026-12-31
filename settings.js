@@ -47,6 +47,19 @@ const OVERLAY_PRESET_LABELS = {
   'violet': { tr: 'Mor Neon', en: 'Violet' }
 };
 
+const OVERLAY_HUD_STYLE_LABELS = {
+  'classic':    { tr: 'Klasik',       en: 'Classic' },
+  'tactical':   { tr: 'Taktik',       en: 'Tactical' },
+  'capsule':    { tr: 'Cam Kapsül',   en: 'Capsule' },
+  'orbital':    { tr: 'Yörünge',      en: 'Orbital' },
+  'broadcast':  { tr: 'Yayın Şeridi', en: 'Broadcast' },
+  'viewfinder': { tr: 'Vizör',        en: 'Viewfinder' },
+  'instrument': { tr: 'Ölçüm Aleti',  en: 'Instrument' },
+  'vfd':        { tr: 'VFD Ekran',    en: 'VFD Deck' },
+  'motorsport': { tr: 'F1 Kulesi',    en: 'Motorsport' },
+  'editorial':  { tr: 'Editoryal',    en: 'Editorial' }
+};
+
 const APP_THEME_PRESET_LABELS = {
   'neon-mint':        { tr: 'Neon Mint',        en: 'Neon Mint' },
   'recast': { tr: 'Recast', en: 'Recast' },
@@ -59,6 +72,17 @@ const APP_THEME_PRESET_LABELS = {
 };
 
 let appThemeCustomOpen = false;
+let overlayCustomColorsOpen = false;
+
+function syncOverlayColorDrawerState() {
+  const drawer = $('overlayColorDrawer');
+  const palBtn = $('overlayCustomizeColorsBtn');
+  if (drawer) drawer.classList.toggle('hidden', !overlayCustomColorsOpen);
+  if (palBtn) {
+    palBtn.classList.toggle('is-active', overlayCustomColorsOpen);
+    palBtn.setAttribute('aria-expanded', String(overlayCustomColorsOpen));
+  }
+}
 
 function syncAppThemeDrawerState() {
   const drawer = $('appThemeColorDrawer');
@@ -126,34 +150,64 @@ function renderAppThemePresets() {
     </svg>`;
   container.appendChild(stage);
 
-  // A4 Swatch Rail
-  const rail = document.createElement('div');
-  rail.className = 'app-theme-rail';
+  // N2 Orbital Swatch Dock
+  const dock = document.createElement('div');
+  dock.className = 'app-theme-orb-dock';
 
   for (const preset of APP_THEME_PRESETS) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'app-theme-rail-item';
+    btn.className = 'app-theme-orb-item';
     btn.dataset.appPresetId = preset.id;
     const label = (APP_THEME_PRESET_LABELS[preset.id] && APP_THEME_PRESET_LABELS[preset.id][lang]) || preset.id;
     btn.dataset.tooltip = label;
     btn.setAttribute('aria-label', label);
 
     const active = cur.accent === preset.accent && cur.bg === preset.bg && cur.glow === preset.glow;
+    const isLight = preset.id === 'day-shift';
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-pressed', String(active));
     btn.style.setProperty('--tc-accent', preset.accent);
     btn.style.setProperty('--tc-glow', preset.glow);
     btn.style.setProperty('--tc-bg', preset.bg);
+
+    const oId = `appThemeOrbGrad-${preset.id}`;
+    const cId = `appThemeOrbCore-${preset.id}`;
+    const innerStroke = active
+      ? (isLight ? 'rgba(23,76,145,0.42)' : `color-mix(in srgb, ${preset.accent} 42%, transparent)`)
+      : (isLight ? 'rgba(23,76,145,0.28)' : 'rgba(255,255,255,0.14)');
+    const trackStroke = isLight ? 'rgba(247,243,233,0.2)' : 'rgba(255,255,255,0.12)';
+
+    const orbRing = active
+      ? `<circle cx="20" cy="20" r="17.5" fill="none" stroke="url(#${oId})" stroke-width="2.1" />`
+      : `<circle cx="20" cy="20" r="17.5" fill="none" stroke="${trackStroke}" stroke-width="1" />
+         <circle cx="20" cy="20" r="17.5" fill="none" stroke="url(#${oId})" stroke-width="1.9" stroke-linecap="round" stroke-dasharray="80 30" transform="rotate(-125 20 20)" />`;
+
+    const orbCenter = active
+      ? `<path d="M 15.2 20.4 L 18.4 23.5 L 25.2 16.6" fill="none" stroke="${preset.accent}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />`
+      : `<circle cx="17.4" cy="18.4" r="3.4" fill="${preset.accent}" />
+         <circle cx="24.2" cy="22.8" r="2.1" fill="${preset.glow}" />`;
+
     btn.innerHTML = `
-      <span class="app-theme-rail-name"></span>
-      <span class="app-theme-rail-bar" aria-hidden="true">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <path d="m3 8.5 3.2 3.2 6.8-6.8"/>
-        </svg>
-      </span>
-      <span class="app-theme-rail-notch" aria-hidden="true"></span>`;
-    btn.querySelector('.app-theme-rail-name').textContent = label;
+      <svg class="app-theme-orb" viewBox="0 0 40 40" aria-hidden="true">
+        <defs>
+          <linearGradient id="${oId}" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="${preset.accent}" />
+            <stop offset="100%" stop-color="${preset.glow}" />
+          </linearGradient>
+          <radialGradient id="${cId}" cx="70%" cy="72%" r="68%">
+            <stop offset="0%" stop-color="${active ? preset.accent : preset.glow}" stop-opacity="${active ? '0.22' : '0.18'}" />
+            <stop offset="100%" stop-color="${preset.glow}" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+        ${orbRing}
+        <circle cx="20" cy="20" r="13" fill="${preset.bg}" />
+        <circle cx="20" cy="20" r="13" fill="url(#${cId})" stroke="${innerStroke}" stroke-width="0.85" />
+        ${orbCenter}
+      </svg>
+      <span class="app-theme-orb-label"></span>
+      <span class="app-theme-orb-pip" aria-hidden="true"></span>`;
+    btn.querySelector('.app-theme-orb-label').textContent = label;
 
     btn.addEventListener('click', () => {
       settings.theme = normalizeAppTheme({
@@ -166,9 +220,9 @@ function renderAppThemePresets() {
       syncAppThemeColorInputs();
       saveSettings();
     });
-    rail.appendChild(btn);
+    dock.appendChild(btn);
   }
-  container.appendChild(rail);
+  container.appendChild(dock);
 
   if (restoreFocus) container.querySelector('.active')?.focus({ preventScroll: true });
   const labelEl = $('appThemeActiveLabel');
@@ -188,6 +242,12 @@ function syncAppThemeColorInputs() {
   setCard('appThemeAccentSwatch', 'appThemeAccentHex', cur.accent);
   setCard('appThemeBgSwatch', 'appThemeBgHex', cur.bg);
   setCard('appThemeGlowSwatch', 'appThemeGlowHex', cur.glow);
+  const btnAccent = $('appThemeBtnAccentSwatch');
+  const btnBg = $('appThemeBtnBgSwatch');
+  const btnGlow = $('appThemeBtnGlowSwatch');
+  if (btnAccent) btnAccent.style.background = cur.accent;
+  if (btnBg) btnBg.style.background = cur.bg;
+  if (btnGlow) btnGlow.style.background = cur.glow;
 
   const resetBtn = $('appThemeResetBtn');
   if (resetBtn) {
@@ -240,7 +300,62 @@ function getOverlayFontStack(fontFamily) {
   }
 }
 
-function getPreviewIndicatorSvg(status) {
+function getPreviewIndicatorSvg(status, hudStyle) {
+  if (hudStyle === 'orbital') {
+    if (status === 'running') {
+      return '<svg viewBox="0 0 36 36" fill="none" aria-hidden="true">' +
+        '<circle cx="18" cy="18" r="14.5" stroke="currentColor" stroke-opacity="0.2" stroke-width="1.2"/>' +
+        '<ellipse cx="18" cy="18" rx="10.2" ry="5.2" transform="rotate(-32 18 18)" stroke="currentColor" stroke-opacity="0.48" stroke-width="1"/>' +
+        '<g class="oph-orbit-spin">' +
+          '<path d="M 5.44 25.25 A 14.5 14.5 0 1 1 30.56 25.25" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>' +
+          '<circle cx="30.56" cy="25.25" r="2.1" fill="currentColor"/>' +
+        '</g>' +
+        '<circle cx="18" cy="18" r="5.5" fill="currentColor" fill-opacity="0.18"/>' +
+        '<circle cx="18" cy="18" r="2.8" fill="currentColor"/>' +
+        '</svg>';
+    }
+    if (status === 'paused') {
+      return '<svg viewBox="0 0 36 36" fill="none" aria-hidden="true">' +
+        '<circle cx="18" cy="18" r="14.5" stroke="currentColor" stroke-opacity="0.34" stroke-width="1.4" stroke-dasharray="4 3"/>' +
+        '<rect x="13" y="12" width="3.4" height="12" rx="1.2" fill="currentColor"/>' +
+        '<rect x="19.6" y="12" width="3.4" height="12" rx="1.2" fill="currentColor"/>' +
+        '</svg>';
+    }
+    return '<svg viewBox="0 0 36 36" fill="none" aria-hidden="true">' +
+      '<circle cx="18" cy="18" r="14.5" stroke="currentColor" stroke-opacity="0.28" stroke-width="1.2"/>' +
+      '<rect x="13.5" y="13.5" width="9" height="9" rx="1.8" fill="currentColor"/>' +
+      '</svg>';
+  }
+  if (hudStyle === 'motorsport') {
+    if (status === 'running') {
+      return '<svg viewBox="0 0 10 10" aria-hidden="true"><polygon points="1,0.5 9,5 1,9.5" fill="currentColor"/></svg>';
+    }
+    if (status === 'paused') {
+      return '<svg viewBox="0 0 10 10" aria-hidden="true"><rect x="1" y="0.5" width="2.8" height="9" fill="currentColor"/><rect x="6.2" y="0.5" width="2.8" height="9" fill="currentColor"/></svg>';
+    }
+    return '<svg viewBox="0 0 10 10" aria-hidden="true"><rect x="1.5" y="1.5" width="7" height="7" fill="currentColor"/></svg>';
+  }
+  if (hudStyle === 'editorial') {
+    if (status === 'running') {
+      return '<svg viewBox="0 0 10 10" aria-hidden="true"><rect x="2" y="2" width="6" height="6" fill="currentColor"/></svg>';
+    }
+    return '<svg viewBox="0 0 10 10" fill="none" aria-hidden="true"><rect x="2" y="2" width="6" height="6" stroke="currentColor" stroke-width="1.5"/></svg>';
+  }
+  if (hudStyle === 'tactical') {
+    if (status === 'running') {
+      return '<svg viewBox="0 0 16 16" aria-hidden="true"><polygon points="4,2.5 13.5,8 4,13.5" fill="currentColor"/></svg>';
+    }
+    if (status === 'paused') {
+      return '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2.5" width="3.6" height="11" rx="0.6" fill="currentColor"/><rect x="9.4" y="2.5" width="3.6" height="11" rx="0.6" fill="currentColor"/></svg>';
+    }
+    return '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="0.8" fill="currentColor"/></svg>';
+  }
+  if (hudStyle === 'broadcast' && status === 'running') {
+    return '<svg viewBox="0 0 24 14" fill="none" aria-hidden="true">' +
+      '<circle cx="4" cy="7" r="3" fill="currentColor"/>' +
+      '<path d="M9.5 7h2.8l1.7-4.5 2.4 9 1.8-4.5H22" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '</svg>';
+  }
   if (status === 'running') {
     return '<svg viewBox="0 0 16 16" aria-hidden="true">' +
       '<circle cx="8" cy="8" r="6.5" fill="currentColor" opacity="0.22"></circle>' +
@@ -427,36 +542,57 @@ function renderOverlayThemePresets() {
   if (!container || typeof OVERLAY_THEME_PRESETS === 'undefined') return;
   const lang = settings.lang || 'tr';
   container.innerHTML = '';
+  container.className = 'overlay-orb-dock';
+
   for (const preset of OVERLAY_THEME_PRESETS) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'theme-visual-card theme-visual-hud';
+    btn.className = 'overlay-orb-item';
     btn.dataset.presetId = preset.id;
     const active =
       overlayDraft.textColor === preset.textColor &&
       overlayDraft.runningColor === preset.runningColor &&
       overlayDraft.pausedColor === preset.pausedColor;
     btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
     btn.style.setProperty('--tc-accent', preset.runningColor);
     btn.style.setProperty('--tc-text', preset.textColor);
     btn.style.setProperty('--tc-paused', preset.pausedColor);
 
     const label = (OVERLAY_PRESET_LABELS[preset.id] && OVERLAY_PRESET_LABELS[preset.id][lang]) || preset.id;
+    const rId = `ovOrbRing-${preset.id}`;
+    const cId = `ovOrbCore-${preset.id}`;
+    const orbRing = active
+      ? `<circle cx="22" cy="22" r="18.5" fill="none" stroke="url(#${rId})" stroke-width="2.1"/>`
+      : `<circle cx="22" cy="22" r="18.5" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="1"/>
+         <circle cx="22" cy="22" r="18.5" fill="none" stroke="url(#${rId})" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="82 34" transform="rotate(-115 22 22)"/>`;
+    const orbCenter = active
+      ? `<path d="M 16.5 22.3 L 20.1 25.8 L 27.6 18.2" fill="none" stroke="${preset.runningColor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`
+      : `<rect x="14.5" y="18" width="2.4" height="8" rx="1" fill="${preset.runningColor}"/>
+         <rect x="19" y="19.5" width="9" height="2.2" rx="1" fill="${preset.textColor}"/>
+         <rect x="19" y="23.2" width="5.5" height="1.8" rx="0.9" fill="${preset.pausedColor}"/>`;
+
     btn.innerHTML = `
-      <span class="tvc-preview tvc-hud-preview" aria-hidden="true">
-        <span class="tvc-hud-pill">
-          <i class="tvc-hud-dot"></i>
-          <span class="tvc-hud-time">01:24</span>
-          <i class="tvc-hud-pause-bar"></i>
-        </span>
-      </span>
-      <span class="tvc-footer">
-        <span class="tvc-name">${label}</span>
-        <span class="tvc-check" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" width="10" height="10"><polyline points="20 6 9 17 4 12"></polyline></svg>
-        </span>
-      </span>
+      <svg class="overlay-orb-svg" viewBox="0 0 44 44" aria-hidden="true">
+        <defs>
+          <linearGradient id="${rId}" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="${preset.runningColor}"/>
+            <stop offset="100%" stop-color="${preset.pausedColor}"/>
+          </linearGradient>
+          <radialGradient id="${cId}" cx="68%" cy="72%" r="70%">
+            <stop offset="0%" stop-color="${preset.runningColor}" stop-opacity="${active ? '0.24' : '0.16'}"/>
+            <stop offset="100%" stop-color="${preset.runningColor}" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        ${orbRing}
+        <circle cx="22" cy="22" r="13.5" fill="#0b0e16"/>
+        <circle cx="22" cy="22" r="13.5" fill="url(#${cId})" stroke="${active ? preset.runningColor : 'rgba(255,255,255,0.14)'}" stroke-opacity="${active ? '0.45' : '1'}" stroke-width="0.9"/>
+        ${orbCenter}
+      </svg>
+      <span class="overlay-orb-label"></span>
+      <span class="overlay-orb-pip" aria-hidden="true"></span>
     `;
+    btn.querySelector('.overlay-orb-label').textContent = label;
 
     btn.addEventListener('click', () => {
       overlayDraft.textColor = preset.textColor;
@@ -516,6 +652,42 @@ function updatePreviewGameMarquee(forceRecalc = false) {
   }
 }
 
+function renderOverlayHudStyles() {
+  const container = $('overlayHudStyleGrid');
+  if (!container) return;
+  const lang = settings.lang || 'tr';
+  const styles = (typeof OVERLAY_HUD_STYLES !== 'undefined' && Array.isArray(OVERLAY_HUD_STYLES))
+    ? OVERLAY_HUD_STYLES
+    : ['classic', 'tactical', 'capsule', 'orbital', 'broadcast', 'viewfinder', 'instrument', 'vfd', 'motorsport', 'editorial'];
+  const currentStyle = overlayDraft.hudStyle || 'classic';
+  container.innerHTML = '';
+
+  for (const styleId of styles) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'overlay-hud-style-btn';
+    btn.dataset.hudStyleId = styleId;
+    const active = currentStyle === styleId;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+    const label = (OVERLAY_HUD_STYLE_LABELS[styleId] && OVERLAY_HUD_STYLE_LABELS[styleId][lang]) || styleId;
+    btn.textContent = label;
+    btn.addEventListener('click', () => {
+      overlayDraft.hudStyle = styleId;
+      const styleDefaultFont = (typeof OVERLAY_HUD_STYLE_DEFAULT_FONTS !== 'undefined' && OVERLAY_HUD_STYLE_DEFAULT_FONTS[styleId]) || null;
+      if (styleDefaultFont) {
+        overlayDraft.fontFamily = styleDefaultFont;
+        const fontSelect = $('overlayFontSelect');
+        if (fontSelect) fontSelect.value = styleDefaultFont;
+      }
+      renderOverlayHudStyles();
+      renderOverlayPreviewCard();
+      pushOverlayDraftLive();
+    });
+    container.appendChild(btn);
+  }
+}
+
 function renderOverlayPreviewCard() {
   const hud = $('overlayPreviewHud');
   const indicator = $('overlayPreviewIndicator');
@@ -536,11 +708,13 @@ function renderOverlayPreviewCard() {
   hud.style.setProperty('--oph-paused-color', cfg.pausedColor);
   hud.style.setProperty('--oph-font', getOverlayFontStack(cfg.fontFamily));
 
+  const hudStyle = cfg.hudStyle || 'classic';
+  hud.dataset.hudStyle = hudStyle;
   hud.classList.remove('status-running', 'status-paused', 'status-idle');
   hud.classList.add(`status-${overlayPreviewStatus}`);
   hud.classList.toggle('is-frameless', cfg.bgOpacity <= 0.05);
 
-  indicator.innerHTML = getPreviewIndicatorSvg(overlayPreviewStatus);
+  indicator.innerHTML = getPreviewIndicatorSvg(overlayPreviewStatus, hudStyle);
 
   const previewTitle = getOverlayPreviewTitle();
   if (copyA && copyA.textContent !== previewTitle) copyA.textContent = previewTitle;
@@ -580,7 +754,15 @@ function syncOverlayColorInputs() {
   $('overlayTextColorHex').textContent = overlayDraft.textColor;
   $('overlayRunningColorHex').textContent = overlayDraft.runningColor;
   $('overlayPausedColorHex').textContent = overlayDraft.pausedColor;
+  const btnText = $('overlayBtnTextSwatch');
+  const btnRun = $('overlayBtnRunningSwatch');
+  const btnPause = $('overlayBtnPausedSwatch');
+  if (btnText) btnText.style.background = overlayDraft.textColor;
+  if (btnRun) btnRun.style.background = overlayDraft.runningColor;
+  if (btnPause) btnPause.style.background = overlayDraft.pausedColor;
   renderOverlayThemePresets();
+  renderOverlayHudStyles();
+  syncOverlayColorDrawerState();
 }
 
 function setOverlayPreviewStatus(status) {
@@ -1218,6 +1400,10 @@ $('overlayPausedColorBtn')?.addEventListener('click', () => {
 $('appThemeCustomizeBtn')?.addEventListener('click', () => {
   appThemeCustomOpen = !appThemeCustomOpen;
   syncAppThemeDrawerState();
+});
+$('overlayCustomizeColorsBtn')?.addEventListener('click', () => {
+  overlayCustomColorsOpen = !overlayCustomColorsOpen;
+  syncOverlayColorDrawerState();
 });
 $('appThemeAccentBtn')?.addEventListener('click', () => {
   openAppThemeColorPicker('accent', 'theme_color_accent');
